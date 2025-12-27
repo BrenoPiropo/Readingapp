@@ -1,146 +1,137 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, ActivityIndicator, SafeAreaView } from 'react-native';
 import WordCard from '../components/cards';
+import ProgressBar from '../components/progressBar';
+import { useScore } from '../context/ScoreContext';
+import { useRouter } from 'expo-router';
 import wordDictionary from '../components/lista';
-import { useScore } from '../context/ScoreContext'; // Importa o contexto global
-import { useNavigation } from '@react-navigation/native'; // Importa o hook de navegação
 
 const Home = () => {
-  const { addGlobalScore, addScore, totalScore, globalTotalScore } = useScore(); // 🔥 Usa o contexto corretamente
-  const [score, setScore] = useState(0);
+  const { addGlobalScore, addScore, totalScore, addWrongWord } = useScore(); 
   const [refreshKey, setRefreshKey] = useState(0);
-  const [shuffledWords, setShuffledWords] = useState<{ key: string; result: string }[]>([]);
-  const scaleAnim = new Animated.Value(1);
-  const navigation = useNavigation<any>();
+  const [shuffledWords, setShuffledWords] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  
+  const usedWordsRef = useRef<string[]>([]);
+  const router = useRouter();
 
-  const shuffleArray = (array: { key: string; result: string }[]) => {
-    return [...array].sort(() => Math.random() - 0.5).slice(0, 6);
-  };
+  const getNextWord = () => {
+    setLoading(true);
 
-  const handleGoHome = () => {
-    navigation.navigate('Categories');
-  };
+    // 🔥 DECLARAÇÃO DO NÍVEL (Resolve o erro ts(2304))
+    // Calculamos o nível baseado no XP total (cada 100 XP = 1 Nível)
+    const currentLevel = Math.floor(totalScore / 100) + 1;
 
-  const handleScore = () => {
-    setScore(prev => prev + 1);
-    addScore(); // Atualiza totalScore global
-    addGlobalScore(); // Atualiza globalTotalScore global
-  };
+    // 1. Filtra palavras baseada no NÍVEL atual
+    let difficultyFiltered;
+    if (currentLevel === 1) {
+      // LVL 1: Palavras curtas (até 4 letras)
+      difficultyFiltered = wordDictionary.filter(w => w.key.length <= 4);
+    } else if (currentLevel === 2) {
+      // LVL 2: Palavras médias (5 a 8 letras)
+      difficultyFiltered = wordDictionary.filter(w => w.key.length > 4 && w.key.length <= 8);
+    } else {
+      // LVL 3+: Palavras longas (9+ letras)
+      difficultyFiltered = wordDictionary.filter(w => w.key.length > 8);
+    }
 
-  const handleConcluir = () => {
-    setShuffledWords(shuffleArray(wordDictionary));
-    setRefreshKey(prevKey => prevKey + 1);
+    // 2. Filtra o que já foi usado para não repetir
+    let available = difficultyFiltered.filter(w => !usedWordsRef.current.includes(w.key));
+
+    // Se as palavras desse nível acabarem, reseta o histórico desse nível
+    if (available.length === 0) {
+      usedWordsRef.current = usedWordsRef.current.filter(key => 
+        !difficultyFiltered.some(w => w.key === key)
+      );
+      available = difficultyFiltered;
+    }
+
+    // 3. Sorteio
+    const randomIndex = Math.floor(Math.random() * available.length);
+    const selectedWord = available[randomIndex];
+
+    // 4. Salva no histórico
+    usedWordsRef.current.push(selectedWord.key);
+
+    setShuffledWords([selectedWord]);
+    setRefreshKey(prev => prev + 1);
+    setLoading(false);
   };
 
   useEffect(() => {
-    setShuffledWords(shuffleArray(wordDictionary));
+    getNextWord();
   }, []);
 
-  const handlePressIn = () => {
-    Animated.timing(scaleAnim, {
-      toValue: 0.95,
-      duration: 100,
-      useNativeDriver: true,
-    }).start();
+  const handleScore = () => {
+    addScore();
+    addGlobalScore();
   };
 
-  const handlePressOut = () => {
-    Animated.timing(scaleAnim, {
-      toValue: 1,
-      duration: 100,
-      useNativeDriver: true,
-    }).start();
+  const handleGoBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/'); 
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>📖 Learn Words</Text>
-      <Text style={styles.score}>🏆 Hits: {score}</Text>
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Estudo Diário</Text>
+        {/* Passamos o totalScore e o componente faz o cálculo interno do LVL */}
+        <ProgressBar progress={totalScore} />
+      </View>
 
-      <FlatList
-        key={refreshKey}
-        data={shuffledWords}
-        keyExtractor={(item, index) => index.toString()}
-        numColumns={2}
-        contentContainerStyle={styles.cardContainer}
-        renderItem={({ item }) => (
-          <WordCard 
-            word={item.key} 
-            translation={item.result} 
-            onCorrect={handleScore} 
+      <View style={styles.mainContent}>
+        {loading ? (
+          <ActivityIndicator size="large" color="#00A86B" />
+        ) : (
+          <FlatList
+            key={refreshKey}
+            data={shuffledWords}
+            keyExtractor={(item) => item.key + refreshKey}
+            renderItem={({ item }) => (
+              <WordCard 
+                word={item.key} 
+                translation={item.result} 
+                example={item.example} 
+                onCorrect={handleScore} 
+                onIncorrect={() => addWrongWord(item)}
+              />
+            )}
+            scrollEnabled={false}
           />
         )}
-      />
+      </View>
 
-      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-        <TouchableOpacity
-          style={styles.button}
-          onPress={handleConcluir}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
+      <View style={styles.footer}>
+        <TouchableOpacity 
+          style={[styles.button, loading && { opacity: 0.5 }]} 
+          onPress={getNextWord}
+          disabled={loading}
         >
-          <Text style={styles.buttonText}>🔄 Próxima</Text>
+          <Text style={styles.buttonText}>PRÓXIMA PALAVRA</Text>
         </TouchableOpacity>
-      </Animated.View>
 
-      <TouchableOpacity style={styles.buttonQuit} onPress={handleGoHome}>
-        <Text style={styles.buttonText}>Voltar</Text>
-      </TouchableOpacity>
-    </View>
+        <TouchableOpacity style={styles.buttonQuit} onPress={handleGoBack}>
+          <Text style={styles.buttonQuitText}>Sair da sessão</Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-    backgroundColor: '#1E1E2E',
+  container: { flex: 1, backgroundColor: '#1E1E2E', paddingHorizontal: 20 },
+  header: { width: '100%', marginTop: 20, marginBottom: 10 },
+  title: { fontSize: 22, fontWeight: '800', color: '#FFF', marginBottom: 15, textAlign: 'center' },
+  mainContent: { flex: 1, justifyContent: 'center', alignItems: 'center', width: '100%' },
+  footer: { width: '100%', paddingBottom: 20, alignItems: 'center' },
+  button: { 
+    backgroundColor: '#00A86B', padding: 18, borderRadius: 16, width: '100%', alignItems: 'center',
+    elevation: 5, shadowColor: '#00A86B', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8
   },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#FFF',
-    marginBottom: 10,
-  },
-  score: {
-    fontSize: 18,
-    color: '#D9D9D9',
-    marginBottom: 10,
-  },
-  cardContainer: {
-    justifyContent: 'center',
-  },
-  button: {
-    marginTop: 20,
-    backgroundColor: '#00A86B',
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-    borderRadius: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 5,
-  },
-  buttonQuit: {
-    marginTop: 20,
-    backgroundColor: '#FF6347',
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-    borderRadius: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 5,
-  },
-  buttonText: {
-    color: '#FFF',
-    fontWeight: 'bold',
-    fontSize: 18,
-  },
+  buttonText: { color: '#FFF', fontWeight: 'bold', fontSize: 16, letterSpacing: 1 },
+  buttonQuit: { marginTop: 15, padding: 10 },
+  buttonQuitText: { color: '#666', fontWeight: '600', fontSize: 14 },
 });
 
 export default Home;

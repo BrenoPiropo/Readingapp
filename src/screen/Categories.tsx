@@ -1,130 +1,147 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
-import { useNavigation, NavigationProp } from '@react-navigation/native';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import ProgressBar from '../components/progressBar';
 import { useScore } from '../context/ScoreContext';
-
-type RootStackParamList = {
-  Categories: undefined;
-  Home: undefined;
-  Charade: undefined;
-  Ranking: undefined;
-  Force: undefined;
-};
-
-type NavigationProps = NavigationProp<RootStackParamList>;
+import CategoryCard from '../components/CategoryCard'; 
 
 const Categories = () => {
-  const navigation = useNavigation<NavigationProps>();
+  const navigation = useNavigation<any>();
   const { totalScore } = useScore();
+  
+  const DAILY_GOAL = 100;
+  // Cálculo do nível baseado no XP total
+  const currentLevel = Math.floor(totalScore / 100) + 1;
 
-  const scaleAnim = new Animated.Value(1);
-
-  const handlePressIn = () => {
-    Animated.timing(scaleAnim, {
-      toValue: 0.95,
-      duration: 100,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.timing(scaleAnim, {
-      toValue: 1,
-      duration: 100,
-      useNativeDriver: true,
-    }).start();
-  };
+  const categories = [
+    { name: 'Words', screen: 'Home', color: '#6C63FF' },
+    { name: 'Charade', screen: 'Charade', color: '#FF6584' },
+    { name: 'Review', screen: 'Review', color: '#43E97B' },
+    { name: 'Ranking', screen: 'Ranking', color: '#FBC02D' }
+  ];
 
   return (
-    <View style={styles.container}>
-      <ProgressBar progress={totalScore} />
-      <Text style={styles.title}>studying app</Text>
-      <Text style={styles.subtitle}>Choose a category to play</Text>
-      
-      {totalScore > 100 && <Text style={styles.errorText}>Meta diária alcançada</Text>}
-      
-      <View style={styles.categoriesContainer}>
-        {[  
-          { name: 'Words', screen: 'Home', color: '#7B68EE' },
-          { name: 'Charade', screen: 'Charade', color: '#5D3FD3' },
-          { name: 'Ranking', screen: 'Ranking', color: '#483D8B' },
-          { name: 'Force', screen: 'Force', color: '#483D8B' }
-        ].map((category, index) => (
-          <Animated.View key={index} style={[styles.categoryBox, { backgroundColor: category.color, transform: [{ scale: scaleAnim }] }]}>
-            <TouchableOpacity
-              style={[styles.touchable, totalScore > 100 && category.screen !== 'Ranking' && styles.disabledButton]}
-              onPress={() => (totalScore <= 100 || category.screen === 'Ranking') && navigation.navigate(category.screen as keyof RootStackParamList)}
-              onPressIn={handlePressIn}
-              onPressOut={handlePressOut}
-              disabled={totalScore > 100 && category.screen !== 'Ranking'}
-            >
-              <Text style={styles.categoryText}>{category.name}</Text>
-            </TouchableOpacity>
-          </Animated.View>
-        ))}
-      </View>
-    </View>
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
+        
+        {/* --- SEÇÃO DE PERFIL --- */}
+        <View style={styles.profileSection}>
+          <View style={styles.avatarCircle}>
+            <Text style={styles.avatarEmoji}>👤</Text>
+          </View>
+          <View>
+            <Text style={styles.welcomeText}>Bem-vindo,</Text>
+            <Text style={styles.levelText}>Explorador Nível {currentLevel}</Text>
+          </View>
+        </View>
+
+        {/* Header Section com a Barra de Progresso */}
+        <View style={styles.header}>
+          <ProgressBar progress={totalScore} />
+          <View style={styles.scoreRow}>
+            <Text style={styles.scoreText}>PONTUAÇÃO TOTAL: {totalScore} XP</Text>
+            <Text style={styles.goalText}>Próximo LVL em: {100 - (totalScore % 100)} XP</Text>
+          </View>
+        </View>
+
+        {totalScore >= DAILY_GOAL ? (
+          <View style={styles.successBanner}>
+            <Text style={styles.successText}>🔥 Meta batida! Continue evoluindo.</Text>
+          </View>
+        ) : (
+          <Text style={styles.mainTitle}>O que vamos treinar hoje?</Text>
+        )}
+
+        {/* Categories Grid - Todos sempre habilitados */}
+        <View style={styles.grid}>
+          {categories.map((item, index) => (
+            <CategoryCard 
+              key={index}
+              name={item.name}
+              color={item.color}
+              disabled={false}
+              onPress={() => navigation.navigate(item.screen)}
+            />
+          ))}
+        </View>
+
+      </ScrollView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    backgroundColor: '#1E1E2E',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: '#12121B',
+  },
+  scrollContainer: {
     padding: 20,
+    alignItems: 'center',
   },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#FFF',
-    marginBottom: 10,
+  // Estilos do Perfil
+  profileSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    marginBottom: 20,
+    marginTop: 10,
   },
-  subtitle: {
-    fontSize: 16,
-    color: '#D9D9D9',
+  avatarCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#1E1E2E',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 15,
+    borderWidth: 1,
+    borderColor: '#6C63FF',
+  },
+  avatarEmoji: { fontSize: 24 },
+  welcomeText: { color: '#666', fontSize: 12 },
+  levelText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
+  
+  header: {
+    width: '100%',
     marginBottom: 30,
+    paddingTop: 10,
   },
-  errorText: {
-    fontSize: 18,
-    color: 'red',
-    fontWeight: 'bold',
+  scoreRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  scoreText: { color: '#FFF', fontWeight: 'bold', fontSize: 12 },
+  goalText: { color: '#666', fontSize: 12 },
+  mainTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#FFF',
+    alignSelf: 'flex-start',
     marginBottom: 20,
   },
-  categoriesContainer: {
+  grid: {
     flexDirection: 'row',
-    justifyContent: 'center',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     width: '100%',
   },
-  categoryBox: {
-    width: 140,
-    height: 140,
-    borderRadius: 15,
-    margin: 10,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
+  successBanner: {
+    backgroundColor: 'rgba(67, 233, 123, 0.1)',
+    padding: 15,
+    borderRadius: 16,
+    width: '100%',
+    marginBottom: 25,
+    borderWidth: 1,
+    borderColor: '#43E97B',
   },
-  touchable: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 15,
-  },
-  disabledButton: {
-    backgroundColor: '#888',
-    opacity: 0.5,
-  },
-  categoryText: {
-    fontSize: 18,
-    color: '#FFF',
+  successText: {
+    color: '#43E97B',
+    textAlign: 'center',
     fontWeight: 'bold',
-  },
+    fontSize: 14,
+  }
 });
 
 export default Categories;

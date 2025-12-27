@@ -1,77 +1,152 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import * as Speech from 'expo-speech';
 
 interface WordCardProps {
   onCorrect: () => void;
-  word: string; // Palavra recebida como prop
-  translation: string; // Tradução recebida como prop
+  onIncorrect?: () => void;
+  word: string;
+  translation: string;
+  example: string;
 }
 
-const WordCard: React.FC<WordCardProps> = ({ onCorrect, word, translation }) => {
+const WordCard: React.FC<WordCardProps> = ({ onCorrect, onIncorrect, word, translation, example }) => {
   const [input, setInput] = useState('');
-  const [status, setStatus] = useState<boolean | null>(null); // null: neutro, true: correto, false: errado
+  const inputRef = useRef<TextInput>(null);
+  const [status, setStatus] = useState<boolean | null>(null);
   const [disabled, setDisabled] = useState(false);
-  const flipAnimation = useRef(new Animated.Value(0)).current; // Valor inicial da animação
+  const flipAnimation = useRef(new Animated.Value(0)).current;
+  const [showExample, setShowExample] = useState(false);
 
-  const checkAnswer = () => {
-    if (input.trim().toLowerCase() === translation.toLowerCase()) {
-      setStatus(true);
-      onCorrect(); // Chama a função para aumentar o contador de acertos
-    } else {
-      setStatus(false);
+  // FUNÇÃO DE VOZ MELHORADA
+  const speak = async (text: string) => {
+    try {
+      const isSpeaking = await Speech.isSpeakingAsync();
+      if (isSpeaking) {
+        await Speech.stop();
+      }
+      
+      console.log("Falando:", text); // Debug para ver se a função é chamada
+      
+      Speech.speak(text, {
+        language: 'en-US',
+        pitch: 1,
+        rate: 0.8, // Aumentei um pouco a velocidade para soar mais natural
+        onError: (e) => console.log("Erro no Speech:", e)
+      });
+    } catch (error) {
+      console.log("Erro ao inicializar voz:", error);
     }
-    setDisabled(true); // Bloqueia o input após resposta
-    flipCard(); // Inicia a animação de flip
   };
 
-  // Função para animação de rotação de 360 graus
+  useEffect(() => {
+    if (showExample) {
+      // Pequeno delay para a animação de flip não "engasgar" o áudio
+      const timer = setTimeout(() => speak(example), 500);
+      return () => clearTimeout(timer);
+    }
+  }, [showExample, example]);
+
+  const normalizeText = (text: string) => {
+    return text
+      .toLowerCase()
+      .trim()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  };
+
+  const checkAnswer = () => {
+    const userInput = normalizeText(input);
+    const correctTranslation = normalizeText(translation);
+    const isCorrect = userInput === correctTranslation;
+    
+    setStatus(isCorrect);
+    setDisabled(true);
+    
+    if (isCorrect) onCorrect();
+    else if (onIncorrect) onIncorrect();
+    
+    flipCard();
+  };
+
   const flipCard = () => {
     Animated.timing(flipAnimation, {
       toValue: 1,
-      duration: 1000,
+      duration: 800,
       useNativeDriver: true,
-    }).start();
+    }).start(() => {
+      setShowExample(true);
+    });
   };
 
-  // Interpolação para a rotação no eixo Y
   const rotateY = flipAnimation.interpolate({
     inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'], // Rotação completa de 360 graus
+    outputRange: ['0deg', '360deg'],
   });
-
-  // Estilo animado para o cartão
-  const animatedStyle = {
-    transform: [{ rotateY }],
-  };
 
   return (
     <View style={styles.container}>
-      <Animated.View
-        style={[
-          styles.card,
-          animatedStyle,
-          status === true && styles.correctCard, // Verde para acerto
-          status === false && styles.wrongCard, // Vermelho para erro
-        ]}
-      >
+      <Animated.View style={[
+        styles.card, 
+        { transform: [{ rotateY }] },
+        status === true && styles.correctCard, 
+        status === false && styles.wrongCard
+      ]}>
         <View style={styles.cardContent}>
-          {status !== null ? ( // Exibe a resposta correta após resposta
-            <Text style={status === true ? styles.correctText : styles.wrongText}>
-              {translation}
-            </Text>
+          {status !== null ? (
+            <View style={styles.resultContainer}>
+              <Text style={status ? styles.correctText : styles.wrongText}>
+                {translation}
+              </Text>
+              
+              {showExample && (
+                <View style={styles.exampleContainer}>
+                  <View style={styles.exampleHeader}>
+                    <Text style={styles.exampleTitle}>Exemplo Prático</Text>
+                    <TouchableOpacity 
+                      onPress={() => speak(example)}
+                      style={styles.audioExampleButton}
+                    >
+                      <Text style={{fontSize: 18}}>🔊</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.exampleText}>{example}</Text>
+                </View>
+              )}
+            </View>
           ) : (
-            // Exibe a palavra em inglês e o input antes de responder
             <>
-              <Text style={styles.word}>{word}</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Digite a tradução"
-                value={input}
-                onChangeText={setInput}
-                editable={!disabled}
-              />
-              <TouchableOpacity style={styles.button} onPress={checkAnswer} disabled={disabled}>
-                <Text style={styles.buttonText}>Verificar</Text>
+              <View style={styles.wordSection}>
+                <Text style={styles.word}>{word}</Text>
+                <TouchableOpacity 
+                  style={styles.audioButton} 
+                  onPress={() => speak(word)}
+                >
+                  <Text style={{marginRight: 8}}>🔊</Text>
+                  <Text style={styles.audioButtonText}>Ouvir Pronúncia</Text>
+                </TouchableOpacity>
+              </View>
+              
+              <View style={styles.inputSection}>
+                <TextInput
+                  ref={inputRef}
+                  style={styles.input}
+                  placeholder="Digite a tradução..."
+                  placeholderTextColor="#999"
+                  value={input}
+                  onChangeText={setInput}
+                  editable={!disabled}
+                  autoFocus={true}
+                  autoCapitalize="none"
+                />
+              </View>
+              
+              <TouchableOpacity 
+                style={[styles.button, input.length === 0 && { opacity: 0.6 }]} 
+                onPress={checkAnswer} 
+                disabled={disabled || input.length === 0}
+              >
+                <Text style={styles.buttonText}>Verificar Resposta</Text>
               </TouchableOpacity>
             </>
           )}
@@ -81,79 +156,29 @@ const WordCard: React.FC<WordCardProps> = ({ onCorrect, word, translation }) => 
   );
 };
 
+// ... Mantenha seus estilos originais que estão perfeitos ...
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  card: {
-    backgroundColor: '#fff',
-    padding: 20,
-    borderRadius: 12,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    alignItems: 'center',
-    marginBottom: 15,
-    marginHorizontal: 5,
-    width: '45%',
-    minWidth: 150,
-    maxWidth: 180,
-    height: 200, // Altura fixa para o cartão
-    justifyContent: 'center', // Centraliza o conteúdo verticalmente
-  },
-  correctCard: {
-    backgroundColor: '#A8E6A2', // Verde suave para respostas corretas
-  },
-  wrongCard: {
-    backgroundColor: '#F5A4A4', // Vermelho suave para respostas erradas
-  },
-  cardContent: {
-    alignItems: 'center',
-    width: '100%', // Garante que o conteúdo ocupe toda a largura do cartão
-  },
-  word: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-    textAlign: 'center', // Centraliza o texto
-  },
-  correctText: {
-    fontSize: 18,
-    color: '#2E7D32', // Verde escuro para o texto da resposta correta
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  wrongText: {
-    fontSize: 18,
-    color: '#D32F2F', // Vermelho escuro para o texto da resposta correta
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 5,
-    padding: 8,
-    marginTop: 15,
-    width: '80%',
-    textAlign: 'center',
-    backgroundColor: '#fff',
-  },
-  button: {
-    marginTop: 15,
-    backgroundColor: '#3498db',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 6,
-    elevation: 3,
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
+  container: { alignItems: 'center', justifyContent: 'center', width: '100%' },
+  card: { backgroundColor: '#2A2A3A', padding: 25, borderRadius: 16, width: 350, height: 480, justifyContent: 'center', elevation: 8 },
+  cardContent: { alignItems: 'center', width: '100%', height: '100%' },
+  wordSection: { alignItems: 'center', marginBottom: 30, width: '100%', flex: 1, justifyContent: 'center' },
+  word: { fontSize: 32, fontWeight: 'bold', color: '#FFF', textAlign: 'center', marginBottom: 20 },
+  audioButton: { backgroundColor: '#4A4A6A', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 8, flexDirection: 'row', alignItems: 'center' },
+  audioButtonText: { color: '#FFF', fontWeight: '600' },
+  inputSection: { width: '100%', marginBottom: 25 },
+  input: { backgroundColor: '#3A3A4A', borderWidth: 1, borderColor: '#4A4A6A', borderRadius: 8, padding: 15, color: '#FFF', fontSize: 18, textAlign: 'center' },
+  button: { backgroundColor: '#00A86B', paddingVertical: 16, borderRadius: 12, alignItems: 'center', width: '100%' },
+  buttonText: { color: '#FFF', fontWeight: 'bold', fontSize: 16 },
+  resultContainer: { alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' },
+  correctText: { fontSize: 28, color: '#4CAF50', fontWeight: 'bold', marginBottom: 20 },
+  wrongText: { fontSize: 28, color: '#F44336', fontWeight: 'bold', marginBottom: 20 },
+  exampleContainer: { backgroundColor: '#3A3A4A', padding: 20, borderRadius: 16, width: '100%', borderWidth: 2, borderColor: '#00A86B' },
+  exampleHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  exampleTitle: { color: '#00A86B', fontWeight: 'bold', fontSize: 16 },
+  exampleText: { color: '#FFF', fontSize: 16, lineHeight: 24 },
+  audioExampleButton: { backgroundColor: '#00A86B', padding: 8, borderRadius: 50 },
+  correctCard: { backgroundColor: '#1B3A1E', borderColor: '#4CAF50', borderWidth: 2 },
+  wrongCard: { backgroundColor: '#3A1B1B', borderColor: '#F44336', borderWidth: 2 },
 });
 
 export default WordCard;

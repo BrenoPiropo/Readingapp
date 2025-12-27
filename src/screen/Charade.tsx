@@ -1,33 +1,51 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
-import charadesList from '../components/charadeList'; // Importa a lista de charadas
-import { useNavigation } from '@react-navigation/native'; // Importa o hook de navegação
-import { useScore } from '../context/ScoreContext'; // Importando o hook personalizado para acessar o contexto
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Animated, SafeAreaView, KeyboardAvoidingView, Platform } from 'react-native';
+import charadesList from '../components/charadeList';
+import { useRouter } from 'expo-router';
+import { useScore } from '../context/ScoreContext';
+import ProgressBar from '../components/progressBar';
+import { Ionicons } from '@expo/vector-icons';
 
 const Charade = () => {
   const [userAnswer, setUserAnswer] = useState('');
   const [currentCharade, setCurrentCharade] = useState(charadesList[0]);
-  const { totalScore, addScore,addGlobalScore } = useScore();  // Acessando o estado da pontuação do contexto
-  const navigation = useNavigation<any>(); // Obtém a instância de navegação
+  const [feedback, setFeedback] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const { totalScore, addScore, addGlobalScore } = useScore();
+  const router = useRouter();
+  
+  // Animação de sacudida (shake) para erro
+  const shakeAnim = useRef(new Animated.Value(0)).current;
 
-  const handleGoHome = () => {
-    navigation.navigate('Categories'); // Navega para a tela "Home"
+  const startShake = () => {
+    Animated.sequence([
+      Animated.timing(shakeAnim, { toValue: 10, duration: 50, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -10, duration: 50, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 10, duration: 50, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 50, useNativeDriver: true })
+    ]).start();
   };
 
   const shuffleCharades = () => {
     const shuffled = [...charadesList].sort(() => Math.random() - 0.5);
     setCurrentCharade(shuffled[0]);
+    setFeedback('idle');
+    setUserAnswer('');
   };
 
   const checkAnswer = () => {
-    if (userAnswer.toLowerCase() === currentCharade.answer.toLowerCase()) {
-      Alert.alert('✅ Correct!', 'You got it right! 🎉');
-      addScore();  // Atualiza a pontuação através do contexto
-      addGlobalScore();  // Atualiza a pontuação global através do contexto
-      shuffleCharades();
-      setUserAnswer('');
+    const isCorrect = userAnswer.toLowerCase().trim() === currentCharade.answer.toLowerCase();
+
+    if (isCorrect) {
+      setFeedback('correct');
+      addScore();
+      addGlobalScore();
+      setTimeout(() => {
+        shuffleCharades();
+      }, 1200);
     } else {
-      Alert.alert('❌ Wrong!', 'Try again! 😅');
+      setFeedback('wrong');
+      startShake();
+      setTimeout(() => setFeedback('idle'), 2000);
     }
   };
 
@@ -36,111 +54,151 @@ const Charade = () => {
   }, []);
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>🎭 Charade</Text>
-      <Text style={styles.score}>🏆 hits : {totalScore}</Text>  {/* Exibindo a pontuação total do contexto */}
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+        style={styles.inner}
+      >
+        {/* Header com Progresso */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Enigma Master</Text>
+          <ProgressBar progress={totalScore} />
+        </View>
 
-      <View style={styles.card}>
-        <Text style={styles.question}>{currentCharade.question}</Text>
-      </View>
+        <Animated.View 
+          style={[
+            styles.card, 
+            { transform: [{ translateX: shakeAnim }] },
+            feedback === 'correct' && styles.cardCorrect,
+            feedback === 'wrong' && styles.cardWrong
+          ]}
+        >
+          <Ionicons 
+            name={feedback === 'correct' ? "checkmark-circle" : "help-circle"} 
+            size={40} 
+            color={feedback === 'correct' ? "#00FF88" : "#6C63FF"} 
+          />
+          <Text style={styles.questionText}>{currentCharade.question}</Text>
+        </Animated.View>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Your answer..."
-        placeholderTextColor="#999"
-        value={userAnswer}
-        onChangeText={setUserAnswer}
-      />
+        <View style={styles.inputSection}>
+          <TextInput
+            style={styles.input}
+            placeholder="Qual é a resposta?"
+            placeholderTextColor="#666"
+            value={userAnswer}
+            onChangeText={setUserAnswer}
+            autoCorrect={false}
+          />
 
-      <TouchableOpacity style={styles.button} onPress={checkAnswer}>
-        <Text style={styles.buttonText}>Submit</Text>
-      </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.button, !userAnswer && styles.buttonDisabled]} 
+            onPress={checkAnswer}
+            disabled={!userAnswer || feedback === 'correct'}
+          >
+            <Text style={styles.buttonText}>
+              {feedback === 'correct' ? 'ACERTOU!' : 'VERIFICAR'}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-      <TouchableOpacity style={styles.buttonQuit} onPress={handleGoHome}>
-        <Text style={styles.buttonText}>Voltar para o Início</Text>
-      </TouchableOpacity>
-    </View>
+        <TouchableOpacity style={styles.buttonQuit} onPress={() => router.replace('/')}>
+          <Text style={styles.buttonQuitText}>Sair do desafio</Text>
+        </TouchableOpacity>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1E1E2E',
+    backgroundColor: '#12121B',
+  },
+  inner: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
     padding: 20,
+    justifyContent: 'space-between',
+  },
+  header: {
+    width: '100%',
+    marginTop: 20,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
+    fontSize: 24,
+    fontWeight: '900',
     color: '#FFF',
-    marginBottom: 20,
     textAlign: 'center',
-  },
-  score: {
-    fontSize: 18,
-    color: '#D9D9D9',
     marginBottom: 20,
-    textAlign: 'center',
+    letterSpacing: 2,
   },
   card: {
-    width: '90%',
-    backgroundColor: '#7B68EE',
-    padding: 20,
-    borderRadius: 15,
-    marginBottom: 20,
+    width: '100%',
+    backgroundColor: '#1E1E2E',
+    padding: 30,
+    borderRadius: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#2A2A3A',
+    elevation: 10,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 5,
+    shadowRadius: 20,
   },
-  question: {
-    fontSize: 18,
+  cardCorrect: {
+    borderColor: '#00FF88',
+    backgroundColor: '#152B21',
+  },
+  cardWrong: {
+    borderColor: '#FF6584',
+    backgroundColor: '#2B151A',
+  },
+  questionText: {
+    fontSize: 20,
     color: '#FFF',
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 30,
+    marginTop: 15,
+    fontWeight: '600',
+  },
+  inputSection: {
+    width: '100%',
   },
   input: {
-    width: '90%',
-    backgroundColor: '#FFF',
-    padding: 15,
-    borderRadius: 12,
-    marginBottom: 20,
-    fontSize: 16,
+    backgroundColor: '#1E1E2E',
+    padding: 20,
+    borderRadius: 16,
+    color: '#FFF',
+    fontSize: 18,
+    textAlign: 'center',
     borderWidth: 1,
-    borderColor: '#DDD',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 3,
+    borderColor: '#2A2A3A',
+    marginBottom: 15,
   },
   button: {
-    backgroundColor: '#00A86B',
-    paddingVertical: 15,
-    paddingHorizontal: 30,
-    borderRadius: 25,
+    backgroundColor: '#6C63FF',
+    padding: 20,
+    borderRadius: 16,
     alignItems: 'center',
-    marginBottom: 20,
-    width: '90%',
-    maxWidth: 300,
+    elevation: 5,
   },
-  buttonQuit: {
-    backgroundColor: '#FF6347',
-    paddingVertical: 15,
-    paddingHorizontal: 30,
-    borderRadius: 25,
-    alignItems: 'center',
-    marginBottom: 20,
-    width: '90%',
-    maxWidth: 300,
+  buttonDisabled: {
+    opacity: 0.5,
   },
   buttonText: {
-    fontSize: 18,
     color: '#FFF',
     fontWeight: 'bold',
+    fontSize: 16,
+    letterSpacing: 1,
+  },
+  buttonQuit: {
+    marginBottom: 20,
+  },
+  buttonQuitText: {
+    color: '#666',
+    fontWeight: '600',
   },
 });
 
