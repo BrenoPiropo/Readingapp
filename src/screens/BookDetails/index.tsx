@@ -1,0 +1,544 @@
+import React, { useState, useCallback, useRef } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  StatusBar,
+  Animated,
+  RefreshControl,
+  Dimensions,
+  Image,
+} from 'react-native';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import api from '../../services/api';
+import { styles, getCoverGradient, Colors } from './styles';
+
+const { width } = Dimensions.get('window');
+
+// === INTERFACES ===
+interface Session {
+  id: number;
+  startPage: number;
+  endPage: number;
+  readAt: string;
+}
+
+interface Insight {
+  id: number;
+  content: string;
+  createdAt: string;
+}
+
+interface Review {
+  id: number;
+  rating: number;
+  content: string;
+}
+
+interface BookDetails {
+  id: number;
+  title: string;
+  author: string;
+  totalPages: number;
+  status: string;
+  coverUrl: string | null;
+  sessions: Session[];
+  insights: Insight[];
+  review: Review | null;
+}
+
+type TabType = 'review' | 'insights' | 'sessions';
+
+// === COMPONENTE: CAPA DO LIVRO COM FALLBACK ===
+const BookCoverHero = ({ book }: { book: BookDetails }) => {
+  const [hasError, setHasError] = useState(false);
+  const gradient = getCoverGradient(book.title);
+
+  if (book.coverUrl && !hasError) {
+    return (
+      <Image
+        source={{ uri: book.coverUrl }}
+        style={styles.cover3D}
+        onError={() => setHasError(true)}
+        resizeMode="cover"
+      />
+    );
+  }
+
+  return (
+    <View style={[styles.cover3D, { backgroundColor: gradient[1] }]}>
+      <View style={styles.coverSpine} />
+      <Text style={styles.coverEmoji}>{getEmoji(book.title)}</Text>
+    </View>
+  );
+};
+
+const getEmoji = (title: string): string => {
+  const emojis = ['📖', '🧠', '🚀', '⚡', '🔥', '💡', '🌟', '📚', '🎯', '🌊'];
+  let hash = 0;
+  for (let i = 0; i < title.length; i++) {
+    hash = title.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return emojis[Math.abs(hash) % emojis.length];
+};
+
+// === COMPONENTE: RING PROGRESS HERO ===
+const RingProgressHero = ({ percentage }: { percentage: number }) => {
+  const size = 90;
+  const radius = (size - 10) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (Math.min(percentage, 100) / 100) * circumference;
+
+  // Usando View com border para simular o anel (sem react-native-svg)
+  return (
+    <View style={styles.ringHeroContainer}>
+      <View style={[styles.ringHeroOuter, { width: size, height: size, borderRadius: size / 2 }]}>
+        <View style={[styles.ringHeroInner, { 
+          width: size - 10, 
+          height: size - 10, 
+          borderRadius: (size - 10) / 2,
+          borderWidth: 5,
+          borderColor: Colors.trackBg,
+        }]} />
+      </View>
+      <View style={styles.ringHeroText}>
+        <Text style={styles.ringHeroPct}>{Math.round(percentage)}%</Text>
+        <Text style={styles.ringHeroLabel}>Lido</Text>
+      </View>
+    </View>
+  );
+};
+
+// === COMPONENTE: STAR RATING ===
+const StarRating = ({ rating }: { rating: number }) => {
+  const stars = [];
+  for (let i = 1; i <= 5; i++) {
+    stars.push(
+      <Text key={i} style={{ fontSize: 18, color: i <= rating ? '#F59E0B' : '#1E293B' }}>
+        ★
+      </Text>
+    );
+  }
+  return <View style={{ flexDirection: 'row', gap: 2 }}>{stars}</View>;
+};
+
+// === COMPONENTE: SKELETON HERO ===
+const SkeletonHero = () => (
+  <View style={styles.skeletonHero}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: Colors.trackBg }} />
+      <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: Colors.trackBg }} />
+    </View>
+    <View style={styles.skeletonCover} />
+    <View style={styles.skeletonTitle} />
+    <View style={styles.skeletonAuthor} />
+    <View style={styles.skeletonRing} />
+    <View style={styles.skeletonStats}>
+      {[1, 2, 3].map(i => <View key={i} style={styles.skeletonStat} />)}
+    </View>
+  </View>
+);
+
+// === COMPONENTE: SKELETON CONTENT ===
+const SkeletonContent = () => (
+  <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
+    <View style={{ flexDirection: 'row', gap: 10, marginBottom: 24 }}>
+      {[1, 2, 3].map(i => <View key={i} style={styles.skeletonPill} />)}
+    </View>
+    <View style={{ height: 40, borderRadius: 14, backgroundColor: Colors.trackBg, marginBottom: 20 }} />
+    {[1, 2, 3].map(i => <View key={i} style={styles.skeletonCard} />)}
+  </View>
+);
+
+// === COMPONENTE PRINCIPAL ===
+export function BookDetailsScreen() {
+  const { id } = useLocalSearchParams();
+  const router = useRouter();
+
+  const [book, setBook] = useState<BookDetails | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabType>('review');
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(30)).current;
+  const contentFade = useRef(new Animated.Value(0)).current;
+
+  const fetchDetails = async () => {
+    try {
+      const response = await api.get(`/books/${id}`);
+      setBook(response.data);
+
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 600,
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateY, {
+          toValue: 0,
+          duration: 600,
+          useNativeDriver: true,
+        }),
+        Animated.timing(contentFade, {
+          toValue: 1,
+          duration: 800,
+          delay: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } catch (error) {
+      console.error(error);
+      Alert.alert('Erro', 'Falha ao carregar dados do livro.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchDetails();
+    }, [id])
+  );
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchDetails();
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <SkeletonHero />
+          <SkeletonContent />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (!book) return null;
+
+  const currentPage =
+    book.sessions?.length > 0
+      ? Math.max(...book.sessions.map((s) => s.endPage))
+      : 0;
+  const pagesRemaining = Math.max(book.totalPages - currentPage, 0);
+  const percentRead =
+    book.totalPages > 0
+      ? Math.round((currentPage / book.totalPages) * 100)
+      : 0;
+
+  const tabs: { key: TabType; label: string }[] = [
+    { key: 'review', label: 'Avaliação' },
+    { key: 'insights', label: 'Insights' },
+    { key: 'sessions', label: 'Sessões' },
+  ];
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.accent}
+            colors={[Colors.accent]}
+          />
+        }
+      >
+        {/* ===== HERO SECTION ===== */}
+        <Animated.View
+          style={[
+            styles.hero,
+            { opacity: fadeAnim, transform: [{ translateY }] },
+          ]}
+        >
+          <View style={styles.heroGlow} />
+
+          <View style={styles.navBar}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.backIcon}>←</Text>
+            </TouchableOpacity>
+            <Text style={styles.navTitle}>Detalhes do Livro</Text>
+            <TouchableOpacity style={styles.menuButton} activeOpacity={0.7}>
+              <Text style={styles.menuIcon}>⋯</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.heroCenter}>
+            {/* CAPA REAL COM FALLBACK */}
+            <BookCoverHero book={book} />
+
+            <Text style={styles.title} numberOfLines={2}>
+              {book.title}
+            </Text>
+            <Text style={styles.author}>{book.author}</Text>
+
+            <RingProgressHero percentage={percentRead} />
+
+            <View style={styles.statsRow}>
+              <View style={styles.statBox}>
+                <Text style={styles.statBoxValue}>{currentPage}</Text>
+                <Text style={styles.statBoxLabel}>Páginas lidas</Text>
+              </View>
+              <View style={styles.statBox}>
+                <Text style={[styles.statBoxValue, { color: Colors.warning }]}>
+                  {pagesRemaining}
+                </Text>
+                <Text style={styles.statBoxLabel}>Faltam</Text>
+              </View>
+              <View style={styles.statBox}>
+                <Text style={styles.statBoxValue}>{book.totalPages}</Text>
+                <Text style={styles.statBoxLabel}>Total</Text>
+              </View>
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* ===== CONTENT ===== */}
+        <Animated.View style={[styles.content, { opacity: contentFade }]}>
+          {/* Actions Grid */}
+          <View style={styles.actionsGrid}>
+            <TouchableOpacity
+              style={[styles.actionPill, styles.actionPillPrimary]}
+              onPress={() =>
+                router.push({
+                  pathname: '/create-session',
+                  params: { bookId: book.id },
+                } as any)
+              }
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.actionIcon, styles.actionIconPrimary]}>⏱️</Text>
+              <Text style={[styles.actionLabel, styles.actionLabelPrimary]}>
+                Nova Sessão
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionPill}
+              onPress={() => {
+                const currentSessionId =
+                  book.sessions && book.sessions.length > 0
+                    ? book.sessions[book.sessions.length - 1].id
+                    : undefined;
+
+                router.push({
+                  pathname: '/create-insight',
+                  params: {
+                    bookId: book.id,
+                    ...(currentSessionId ? { sessionId: currentSessionId } : {}),
+                  },
+                } as any);
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionIcon}>💡</Text>
+              <Text style={styles.actionLabel}>Insight</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionPill}
+              onPress={() =>
+                router.push({
+                  pathname: '/create-review',
+                  params: { bookId: book.id },
+                } as any)
+              }
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionIcon}>⭐</Text>
+              <Text style={styles.actionLabel}>
+                {book.review ? 'Editar' : 'Avaliar'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Segmented Control */}
+          <View style={styles.segmentedControl}>
+            {tabs.map((tab) => (
+              <TouchableOpacity
+                key={tab.key}
+                style={[
+                  styles.segmentButton,
+                  activeTab === tab.key && styles.segmentButtonActive,
+                ]}
+                onPress={() => setActiveTab(tab.key)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    activeTab === tab.key && styles.segmentTextActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* ===== TAB: REVIEW ===== */}
+          {activeTab === 'review' && (
+            <View style={styles.section}>
+              {book.review ? (
+                <View style={styles.reviewCard}>
+                  <View style={styles.reviewHighlight} />
+                  <Text style={styles.reviewQuote}>"</Text>
+                  <StarRating rating={book.review.rating} />
+                  <Text style={styles.reviewComment}>{book.review.content}</Text>
+                </View>
+              ) : (
+                <View style={styles.emptyContainer}>
+                  <Text style={styles.emptyIcon}>⭐</Text>
+                  <Text style={styles.emptyTitle}>
+                    Você ainda não avaliou este livro
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
+                    Toque em "Avaliar" para deixar sua opinião
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          {/* ===== TAB: INSIGHTS ===== */}
+          {activeTab === 'insights' && (
+            <View style={styles.section}>
+              {book.insights?.length > 0 ? (
+                <>
+                  {[...book.insights]
+                    .reverse()
+                    .slice(0, 3)
+                    .map((insight) => (
+                      <View key={insight.id} style={styles.insightCard}>
+                        <View style={styles.insightIndicator} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.insightContent}>
+                            "{insight.content}"
+                          </Text>
+                          <Text style={styles.insightDate}>
+                            {insight.createdAt
+                              ? new Date(insight.createdAt).toLocaleDateString(
+                                  'pt-BR',
+                                  {
+                                    day: 'numeric',
+                                    month: 'short',
+                                    year: 'numeric',
+                                  }
+                                )
+                              : 'Data desconhecida'}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+
+                  {book.insights.length > 3 && (
+                    <TouchableOpacity
+                      style={styles.seeAllButton}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/book-insights',
+                          params: { bookId: book.id },
+                        } as any)
+                      }
+                    >
+                      <Text style={styles.seeAllText}>
+                        Ver todos os {book.insights.length} insights →
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </>
+              ) : (
+                <View style={styles.emptyContainer}>
+                  <Text style={styles.emptyIcon}>💡</Text>
+                  <Text style={styles.emptyTitle}>
+                    Nenhum insight anotado ainda
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
+                    Toque em "Insight" para registrar uma ideia
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          {/* ===== TAB: SESSIONS ===== */}
+          {activeTab === 'sessions' && (
+            <View style={styles.section}>
+              {book.sessions?.length > 0 ? (
+                <View style={styles.timeline}>
+                  <View style={styles.timelineLine} />
+                  <View
+                    style={[
+                      styles.timelineLineFill,
+                      {
+                        height:
+                          book.sessions.length > 1
+                            ? (book.sessions.length - 1) * 78 + 16
+                            : 0,
+                      },
+                    ]}
+                  />
+
+                  {[...book.sessions].reverse().map((session) => (
+                    <View key={session.id} style={styles.timelineItem}>
+                      <View style={styles.timelineDot} />
+                      <View style={styles.timelineCard}>
+                        <View>
+                          <Text style={styles.timelineDate}>
+                            {new Date(session.readAt).toLocaleDateString(
+                              'pt-BR',
+                              {
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                              }
+                            )}
+                          </Text>
+                          <Text style={styles.timelinePages}>
+                            Pág. {session.startPage} até {session.endPage}
+                          </Text>
+                        </View>
+                        <View style={styles.timelineBadge}>
+                          <Text style={styles.timelineBadgeText}>
+                            +{session.endPage - session.startPage} pág.
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <View style={styles.emptyContainer}>
+                  <Text style={styles.emptyIcon}>⏱️</Text>
+                  <Text style={styles.emptyTitle}>
+                    Nenhuma sessão registrada
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
+                    Toque em "Nova Sessão" para começar
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          <View style={{ height: 40 }} />
+        </Animated.View>
+      </ScrollView>
+    </View>
+  );
+}
