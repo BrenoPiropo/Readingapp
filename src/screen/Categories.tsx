@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import ProgressBar from '../components/progressBar';
 import CategoryCard from '../components/CategoryCard'; 
 import api from '../service/api'; 
+import ScreenWrapper from '../components/ScreenWrapper';
 import { COLORS, SHADOWS } from '../styles/theme';
 import { useScore } from '../context/ScoreContext';
 
@@ -24,97 +25,102 @@ const Categories = () => {
   const isFocused = useIsFocused(); 
   const router = useRouter();
   const { userProfile, setUserProfile } = useScore();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
-  const fetchUserProfile = async () => {
+  const fetchProfileData = async () => {
     try {
       setLoading(true);
       const response = await api.get('/auth/me');
       if (response.data) {
         setUserProfile(response.data);
+        await AsyncStorage.setItem('@Minerva:user', JSON.stringify(response.data));
       }
-    } catch (error) {
-      console.error("Erro ao buscar perfil nas Categorias:", error);
+    } catch (error: any) {
+      console.error("Erro ao carregar perfil do usuário:", error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLogout = () => {
+  useEffect(() => {
+    if (isFocused) {
+      fetchProfileData();
+    }
+  }, [isFocused]);
+
+  const handleLogout = async () => {
     Alert.alert(
       "Sair da Conta",
-      "Deseja realmente encerrar sua sessão?",
+      "Deseja realmente sair do Minerva?",
       [
         { text: "Cancelar", style: "cancel" },
         { 
           text: "Sair", 
-          style: "destructive",
+          style: "destructive", 
           onPress: async () => {
-            await AsyncStorage.removeItem('@Minerva:token');
-            await AsyncStorage.removeItem('@Minerva:userId');
-            await AsyncStorage.removeItem('@Minerva:user');
+            await AsyncStorage.multiRemove([
+              '@Minerva:token',
+              '@Minerva:userId',
+              '@Minerva:user'
+            ]);
+            api.defaults.headers.common['Authorization'] = '';
             setUserProfile(null);
-            router.replace('/');
-          }
+            router.replace('/' as any);
+          } 
         }
       ]
     );
   };
 
-  useEffect(() => {
-    if (isFocused) {
-      fetchUserProfile();
-    }
-  }, [isFocused]);
-
-  const categories = [
+  const categoriesList = [
     { 
       name: 'Vocabulário', 
-      subtitle: 'Pratique palavras e áudio', 
+      subtitle: 'Nível Iniciante ao Avançado', 
       screen: 'Home', 
-      icon: 'card-outline' as const, 
-      color: COLORS.primary,
-      badge: 'POPULAR'
+      icon: 'book-outline' as const, 
+      color: '#7F56D9',
+      badge: 'ESSENCIAL'
     },
     { 
-      name: 'Tutor IA', 
-      subtitle: 'Converse em inglês com IA', 
+      name: 'Tutor IA Minerva', 
+      subtitle: 'Conversação & Gramática', 
       screen: 'AiTutor', 
-      icon: 'sparkles-outline' as const, 
-      color: COLORS.secondary,
-      badge: 'NOVO 🤖'
+      icon: 'sparkles' as const, 
+      color: '#00E5FF',
+      badge: 'IA ACTIVE'
     },
     { 
-      name: 'Revisão (SRS)', 
-      subtitle: 'Pratique seus erros', 
+      name: 'Revisão SRS', 
+      subtitle: 'Reforce seus erros acumulados', 
       screen: 'Review', 
       icon: 'repeat-outline' as const, 
-      color: COLORS.success,
+      color: '#FF385C' 
     },
     { 
       name: 'Desafios Diários', 
-      subtitle: 'Ganhe XP e metas', 
+      subtitle: 'Cumpra missões e ganhe XP', 
       screen: 'Quests', 
       icon: 'trophy-outline' as const, 
-      color: COLORS.warning,
+      color: '#FFB800',
+      badge: 'DIÁRIO 🔥'
     },
     { 
       name: 'Ranking Global', 
-      subtitle: 'Dispute no topo', 
+      subtitle: 'Veja os top alunos Minerva', 
       screen: 'Ranking', 
       icon: 'podium-outline' as const, 
-      color: '#FFB800',
+      color: '#00FF9D' 
     },
     { 
       name: 'Enigma Master', 
-      subtitle: 'Adivinhe as charadas', 
+      subtitle: 'Desvende as pistas em inglês', 
       screen: 'Charade', 
       icon: 'help-circle-outline' as const, 
-      color: COLORS.accent,
+      color: '#D946EF' 
     },
     { 
       name: 'Jogo da Forca', 
-      subtitle: 'Descubra a palavra', 
+      subtitle: 'Adivinhe antes das chances acabarem', 
       screen: 'Force', 
       icon: 'game-controller-outline' as const, 
       color: '#9E77ED',
@@ -129,7 +135,7 @@ const Categories = () => {
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <ScreenWrapper>
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         
         {/* Top Header Card */}
@@ -192,7 +198,7 @@ const Categories = () => {
 
         {/* Grid of Categories */}
         <View style={styles.grid}>
-          {categories.map((item, index) => (
+          {categoriesList.map((item, index) => (
             <CategoryCard 
               key={index}
               name={item.name}
@@ -206,7 +212,7 @@ const Categories = () => {
         </View>
 
       </ScrollView>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 

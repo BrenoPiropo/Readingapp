@@ -7,6 +7,8 @@ import api from '../service/api';
 import { COLORS, SHADOWS } from '../styles/theme';
 import { useScore } from '../context/ScoreContext';
 
+import ScreenWrapper from '../components/ScreenWrapper';
+
 const Ranking = () => {
   const [rankingData, setRankingData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,7 +76,7 @@ const Ranking = () => {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenWrapper>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
@@ -102,7 +104,7 @@ const Ranking = () => {
           onRefresh={fetchRanking}
         />
       )}
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 

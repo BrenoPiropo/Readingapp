@@ -14,6 +14,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../service/api';
 import { COLORS, SHADOWS } from '../styles/theme';
+import ScreenWrapper from '../components/ScreenWrapper';
+
 import { useScore } from '../context/ScoreContext';
 
 const Quests = () => {
@@ -99,7 +101,7 @@ const Quests = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenWrapper>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={COLORS.text} />
@@ -171,7 +173,7 @@ const Quests = () => {
           })
         )}
       </ScrollView>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 

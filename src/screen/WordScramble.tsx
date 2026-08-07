@@ -5,7 +5,6 @@ import {
   Text, 
   StyleSheet, 
   TouchableOpacity, 
-  SafeAreaView, 
   ScrollView, 
   Alert 
 } from 'react-native';
@@ -16,6 +15,7 @@ import { useScore } from '../context/ScoreContext';
 import wordDictionary from '../components/lista';
 import api from '../service/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import ScreenWrapper from '../components/ScreenWrapper';
 
 interface Tile {
   id: number;
@@ -101,7 +101,7 @@ const WordScramble = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenWrapper>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={COLORS.text} />
@@ -180,7 +180,7 @@ const WordScramble = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 

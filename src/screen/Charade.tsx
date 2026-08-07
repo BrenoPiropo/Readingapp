@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import charadesList from '../components/charadeList';
 import { useRouter } from 'expo-router';
+import ScreenWrapper from '../components/ScreenWrapper';
 import { useScore } from '../context/ScoreContext';
 import ProgressBar from '../components/progressBar';
 import { Ionicons } from '@expo/vector-icons';
@@ -111,9 +112,9 @@ const Charade = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenWrapper>
       <KeyboardAvoidingView 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined} 
         style={{ flex: 1 }}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -183,7 +184,7 @@ const Charade = () => {
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 

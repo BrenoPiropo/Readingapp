@@ -17,6 +17,8 @@ import api from '../service/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, SHADOWS } from '../styles/theme';
 import { useScore } from '../context/ScoreContext';
+import ScreenWrapper from '../components/ScreenWrapper';
+import AppLogo from '../components/AppLogo';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -26,14 +28,16 @@ const Login = () => {
   const { setUserProfile } = useScore();
 
   const handleLogin = async () => {
-    if (!email || !senha) {
-      Alert.alert('Erro', 'Por favor, preencha o e-mail e a senha.');
+    const cleanEmail = email.trim();
+    
+    if (!cleanEmail || !senha) {
+      Alert.alert('Atenção', 'Por favor, preencha o e-mail e a senha.');
       return;
     }
 
     setLoading(true);
     try {
-      const response = await api.post('/auth/login', { email, senha });
+      const response = await api.post('/auth/login', { email: cleanEmail, senha });
       const { access_token, usuario } = response.data;
 
       await AsyncStorage.setItem('@Minerva:token', access_token);
@@ -59,74 +63,77 @@ const Login = () => {
   };
 
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
-      style={styles.container}
-    >
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.brandContainer}>
-          <Text style={styles.logo}>MINERVA</Text>
-          <Text style={styles.tagline}>Aprenda Inglês de Forma Gamificada</Text>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.inputContainer}>
-            <Text style={styles.label}>E-MAIL</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="seu.email@exemplo.com"
-              placeholderTextColor={COLORS.textMuted}
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
+    <ScreenWrapper>
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined} 
+        style={styles.keyboardContainer}
+      >
+        <ScrollView 
+          contentContainerStyle={styles.scrollContent} 
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.brandHeader}>
+            <AppLogo size="large" showTagline={true} />
           </View>
 
-          <View style={styles.inputContainer}>
-            <Text style={styles.label}>SENHA</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="••••••••"
-              placeholderTextColor={COLORS.textMuted}
-              value={senha}
-              onChangeText={setSenha}
-              secureTextEntry
-            />
+          <View style={styles.card}>
+            <View style={styles.inputContainer}>
+              <Text style={styles.label}>E-MAIL</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="seu.email@exemplo.com"
+                placeholderTextColor={COLORS.textMuted}
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+            </View>
+
+            <View style={styles.inputContainer}>
+              <Text style={styles.label}>SENHA</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="••••••••"
+                placeholderTextColor={COLORS.textMuted}
+                value={senha}
+                onChangeText={setSenha}
+                secureTextEntry
+              />
+            </View>
+
+            <TouchableOpacity 
+              style={[styles.button, loading && { opacity: 0.7 }]} 
+              onPress={handleLogin} 
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFF" />
+              ) : (
+                <Text style={styles.buttonText}>ENTRAR NO MINERVA</Text>
+              )}
+            </TouchableOpacity>
           </View>
 
           <TouchableOpacity 
-            style={[styles.button, loading && { opacity: 0.7 }]} 
-            onPress={handleLogin} 
-            disabled={loading}
+            style={styles.registerLink} 
+            onPress={() => router.push('/register' as any)}
           >
-            {loading ? (
-              <ActivityIndicator color="#FFF" />
-            ) : (
-              <Text style={styles.buttonText}>ENTRAR NO MINERVA</Text>
-            )}
+            <Text style={styles.footerText}>
+              Não tem uma conta? <Text style={styles.link}>Cadastre-se grátis</Text>
+            </Text>
           </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity 
-          style={styles.registerLink} 
-          onPress={() => router.push('/register' as any)}
-        >
-          <Text style={styles.footerText}>
-            Não tem uma conta? <Text style={styles.link}>Cadastre-se grátis</Text>
-          </Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </ScreenWrapper>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  brandContainer: { alignItems: 'center', marginBottom: 35 },
-  logo: { fontSize: 44, fontWeight: '900', color: COLORS.primaryGlow, letterSpacing: 6 },
-  tagline: { color: COLORS.textSecondary, fontSize: 14, marginTop: 8, fontWeight: '500' },
+  keyboardContainer: { flex: 1 },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 20 },
+  brandHeader: { marginBottom: 25 },
   card: {
     backgroundColor: COLORS.cardBackgroundTransparent,
     padding: 24,
@@ -155,7 +162,7 @@ const styles = StyleSheet.create({
     ...SHADOWS.glowPrimary,
   },
   buttonText: { color: COLORS.text, fontWeight: 'bold', fontSize: 15, letterSpacing: 1 },
-  registerLink: { marginTop: 30, alignItems: 'center' },
+  registerLink: { marginTop: 25, alignItems: 'center' },
   footerText: { color: COLORS.textMuted, fontSize: 14 },
   link: { color: COLORS.secondary, fontWeight: 'bold' }
 });

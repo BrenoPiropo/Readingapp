@@ -20,6 +20,8 @@ import api from '../service/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, SHADOWS } from '../styles/theme';
 import { Ionicons } from '@expo/vector-icons';
+import ScreenWrapper from '../components/ScreenWrapper';
+
 import { useScore } from '../context/ScoreContext';
 
 const Review = () => {
@@ -53,7 +55,7 @@ const Review = () => {
 
         // Combine with context wrongWords if local errors exist
         const merged = [...apiWords];
-        wrongWords.forEach(w => {
+        wrongWords.forEach((w: any) => {
           if (!merged.find(m => m.key === w.key || m.idWord === w.id)) {
             merged.push({
               idStatus: Date.now(),
@@ -73,7 +75,7 @@ const Review = () => {
       console.error("Erro ao buscar revisão:", error);
       // Fallback to local wrongWords context
       if (wrongWords.length > 0) {
-        setReviewList(wrongWords.map(w => ({
+        setReviewList(wrongWords.map((w: any) => ({
           idStatus: Date.now(),
           idWord: w.id || Date.now(),
           key: w.key,
@@ -132,9 +134,9 @@ const Review = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenWrapper>
       <KeyboardAvoidingView 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -195,7 +197,7 @@ const Review = () => {
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 

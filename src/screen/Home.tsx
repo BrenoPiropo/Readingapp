@@ -17,6 +17,7 @@ import WordCard from '../components/cards';
 import ProgressBar from '../components/progressBar';
 import { useScore } from '../context/ScoreContext';
 import { useRouter } from 'expo-router';
+import ScreenWrapper from '../components/ScreenWrapper';
 import api from '../service/api'; 
 import { COLORS, SHADOWS } from '../styles/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -133,9 +134,9 @@ const Home = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenWrapper>
       <KeyboardAvoidingView 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -210,7 +211,7 @@ const Home = () => {
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 

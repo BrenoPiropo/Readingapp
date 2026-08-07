@@ -18,6 +18,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Speech from 'expo-speech';
 import { COLORS, SHADOWS } from '../styles/theme';
 import { chatWithAiTutor, ChatMessage } from '../service/aiService';
+import ScreenWrapper from '../components/ScreenWrapper';
+
 import { useScore } from '../context/ScoreContext';
 
 const AiTutor = () => {
@@ -129,9 +131,9 @@ const AiTutor = () => {
   ];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenWrapper>
       <KeyboardAvoidingView 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined} 
         style={{ flex: 1 }}
       >
         {/* Top Header */}
@@ -194,7 +196,7 @@ const AiTutor = () => {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 

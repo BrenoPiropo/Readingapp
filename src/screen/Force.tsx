@@ -6,8 +6,7 @@ import {
   TouchableOpacity, 
   StyleSheet, 
   Alert, 
-  ScrollView, 
-  SafeAreaView 
+  ScrollView 
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +15,8 @@ import Forcelist from '../components/ForceList';
 import { COLORS, SHADOWS } from '../styles/theme';
 import api from '../service/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import ScreenWrapper from '../components/ScreenWrapper';
 
 const Force = () => {
   const [palavraOculta, setPalavraOculta] = useState<string[]>([]);
@@ -92,7 +93,7 @@ const Force = () => {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz'.split('');
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenWrapper>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={COLORS.text} />
@@ -163,7 +164,7 @@ const Force = () => {
           <Text style={styles.resetButtonText}>NOVA PALAVRA</Text>
         </TouchableOpacity>
       </ScrollView>
-    </SafeAreaView>
+    </ScreenWrapper>
   );
 };
 
