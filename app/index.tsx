@@ -28,23 +28,28 @@ export default function Page() {
             setUserProfile(JSON.parse(userJson));
           }
 
-          // Tenta buscar o perfil atualizado do backend
-          try {
-            const response = await api.get('/auth/me');
+          setIsAuthenticated(true);
+          setCheckingSession(false);
+          router.replace('/Categories' as any);
+
+          // Atualiza dados de perfil e estatísticas silenciosamente no background
+          api.get('/auth/me').then(async (response) => {
             if (response.data) {
               setUserProfile(response.data);
               await AsyncStorage.setItem('@Minerva:user', JSON.stringify(response.data));
             }
-          } catch (e) {
-            // Se falhar o /auth/me offline, usa o perfil salvo no cache
-          }
+          }).catch(async (err) => {
+            // Se o token expirou no backend (401), desloga com segurança
+            if (err?.response?.status === 401) {
+              await AsyncStorage.multiRemove(['@Minerva:token', '@Minerva:userId', '@Minerva:user']);
+              setIsAuthenticated(false);
+            }
+          });
 
-          setIsAuthenticated(true);
-          router.replace('/Categories' as any);
           return;
         }
       } catch (error) {
-        console.error("Erro ao checar sessão:", error);
+        console.error("Erro ao verificar sessão salva:", error);
       } finally {
         setCheckingSession(false);
       }
