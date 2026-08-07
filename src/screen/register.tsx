@@ -39,8 +39,8 @@ const Register = () => {
       return;
     }
 
-    if (senha.length < 6) {
-      Alert.alert('Erro', 'A senha deve conter no mínimo 6 caracteres.');
+    if (senha.length < 3) {
+      Alert.alert('Erro', 'A senha deve conter no mínimo 3 caracteres.');
       return;
     }
 
@@ -140,7 +140,7 @@ const Register = () => {
             <Text style={styles.label}>SENHA</Text>
             <TextInput
               style={styles.input}
-              placeholder="Sua senha (mín. 6 caracteres)"
+              placeholder="Sua senha (mín. 3 caracteres)"
               placeholderTextColor={COLORS.textMuted}
               value={senha}
               onChangeText={setSenha}

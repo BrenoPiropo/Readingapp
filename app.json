@@ -41,7 +41,11 @@
     "extra": {
       "router": {
         "origin": false
+      },
+      "eas": {
+        "projectId": "5cdc0ae0-0ace-4f2e-ae1a-1ba51c00806b"
       }
-    }
+    },
+    "owner": "piropo"
   }
 }
