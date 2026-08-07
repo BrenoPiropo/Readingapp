@@ -1,184 +1,154 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, SafeAreaView } from 'react-native';
+// src/screen/Ranking.tsx
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, SafeAreaView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useScore } from '../context/ScoreContext';
 import { Ionicons } from '@expo/vector-icons';
+import api from '../service/api';
+import { COLORS, SHADOWS } from '../styles/theme';
+import { useScore } from '../context/ScoreContext';
 
 const Ranking = () => {
-  const { globalTotalScore } = useScore();
+  const [rankingData, setRankingData] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { userProfile } = useScore();
   const router = useRouter();
 
-  // MOCK DE DADOS (Simulando Backend)
-  const mockRanking = [
-    { id: '1', name: 'Alex Silva', score: 2500, avatar: '🥇' },
-    { id: '2', name: 'Beatriz Santos', score: 2100, avatar: '🥈' },
-    { id: '3', name: 'Carlos Oliveira', score: 1850, avatar: '🥉' },
-    { id: '4', name: 'Você (Atual)', score: globalTotalScore, avatar: '👤', isMe: true },
-    { id: '5', name: 'Daniel Lima', score: 950, avatar: '👨‍🚀' },
-    { id: '6', name: 'Eduarda M.', score: 800, avatar: '👩‍🔬' },
-    { id: '7', name: 'Henrique J.', score: 750, avatar: '🦁' },
-    { id: '8', name: 'Julia Costa', score: 600, avatar: '🦊' },
-  ].sort((a, b) => b.score - a.score);
+  const currentUserId = userProfile?.id_usuario;
+
+  const fetchRanking = async () => {
+    try {
+      setLoading(true);
+      const response = await api.get('/usuarios/ranking');
+      
+      const formattedData = (response.data || []).map((user: any, index: number) => {
+        let avatar = '👤';
+        if (index === 0) avatar = '🥇';
+        else if (index === 1) avatar = '🥈';
+        else if (index === 2) avatar = '🥉';
+
+        return {
+          id: user.id_usuario?.toString() || index.toString(),
+          id_usuario: user.id_usuario,
+          name: user.nome,
+          score: user.xp_total || 0,
+          avatar: avatar,
+          isMe: user.id_usuario === currentUserId
+        };
+      });
+
+      setRankingData(formattedData);
+    } catch (error) {
+      console.error("Erro ao buscar ranking:", error);
+      // Fallback mock leaderboard data for testing
+      setRankingData([
+        { id: '1', id_usuario: 999, name: 'Lucas Silva', score: 1450, avatar: '🥇', isMe: false },
+        { id: '2', id_usuario: 998, name: 'Mariana Costa', score: 1210, avatar: '🥈', isMe: false },
+        { id: '3', id_usuario: 997, name: 'Breno Piropo', score: 980, avatar: '🥉', isMe: true },
+        { id: '4', id_usuario: 996, name: 'Gabriel Santos', score: 750, avatar: '👤', isMe: false },
+        { id: '5', id_usuario: 995, name: 'Ana Oliveira', score: 620, avatar: '👤', isMe: false },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRanking();
+  }, []);
 
   const renderItem = ({ item, index }: { item: any; index: number }) => (
     <View style={[styles.rankItem, item.isMe && styles.myRankItem]}>
       <View style={styles.rankLeft}>
         <Text style={styles.positionText}>{index + 1}º</Text>
         <Text style={styles.avatar}>{item.avatar}</Text>
-        <Text style={[styles.nameText, item.isMe && styles.myNameText]}>
-          {item.name}
-        </Text>
+        <View>
+          <Text style={[styles.nameText, item.isMe && styles.myNameText]}>
+            {item.name} {item.isMe ? '(Você)' : ''}
+          </Text>
+        </View>
       </View>
       <View style={styles.rankRight}>
-        <Text style={styles.scorePoints}>{item.score}</Text>
-        <Text style={styles.xpLabel}>XP GLOBAL</Text>
+        <Text style={styles.scorePoints}>{item.score} XP</Text>
       </View>
     </View>
   );
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header Focado no Título */}
+      {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Ranking Global</Text>
-        <Text style={styles.subtitle}>Os melhores estudantes da plataforma</Text>
-      </View>
-
-      {/* Lista de Ranking */}
-      <FlatList
-        data={mockRanking}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      />
-
-      {/* Footer com botão Voltar fixo */}
-      <View style={styles.footer}>
-        <TouchableOpacity 
-          style={styles.backButton} 
-          onPress={() => router.replace('/')}
-        >
-          <Ionicons name="arrow-back" size={20} color="#FFF" style={{marginRight: 10}} />
-          <Text style={styles.backButtonText}>VOLTAR AO MENU</Text>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
+        <Text style={styles.title}>Ranking Global 🏆</Text>
+        <View style={{ width: 24 }} />
       </View>
+
+      <Text style={styles.subtitle}>Os maiores estudantes de inglês da plataforma</Text>
+
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={COLORS.warning} />
+          <Text style={styles.loadingText}>Carregando campeões...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={rankingData}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshing={loading}
+          onRefresh={fetchRanking}
+        />
+      )}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#12121B',
+  container: { flex: 1, backgroundColor: COLORS.background },
+  header: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    paddingHorizontal: 20, 
+    paddingVertical: 14,
+    backgroundColor: COLORS.cardBackground,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 40,
-    paddingBottom: 20,
-    alignItems: 'center',
+  backBtn: { padding: 4 },
+  title: { fontSize: 18, fontWeight: '900', color: COLORS.warning, letterSpacing: 0.5 },
+  subtitle: { color: COLORS.textMuted, fontSize: 13, textAlign: 'center', marginVertical: 16 },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { color: COLORS.textMuted, marginTop: 10, fontSize: 14 },
+  listContent: { paddingHorizontal: 20, paddingBottom: 40 },
+  rankItem: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    backgroundColor: COLORS.cardBackgroundTransparent, 
+    padding: 16, 
+    borderRadius: 20, 
+    marginBottom: 12, 
+    borderWidth: 1, 
+    borderColor: COLORS.border,
+    ...SHADOWS.card,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#FFD700', // Dourado para o Ranking
-    letterSpacing: 1,
+  myRankItem: { 
+    backgroundColor: COLORS.surface, 
+    borderColor: COLORS.warning, 
+    borderWidth: 2, 
+    ...SHADOWS.glowPrimary,
   },
-  subtitle: {
-    color: '#666',
-    fontSize: 14,
-    marginTop: 5,
-  },
-  listContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 100, // Espaço para não cobrir o último item com o botão
-  },
-  rankItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#1E1E2E',
-    padding: 18,
-    borderRadius: 20,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#2A2A3A',
-  },
-  myRankItem: {
-    backgroundColor: '#2D2D44',
-    borderColor: '#FFD700',
-    borderWidth: 2,
-    elevation: 10,
-    shadowColor: '#FFD700',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-  },
-  rankLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  positionText: {
-    color: '#FFD700',
-    fontWeight: '900',
-    width: 35,
-    fontSize: 16,
-  },
-  avatar: {
-    fontSize: 26,
-    marginRight: 12,
-  },
-  nameText: {
-    color: '#AAA',
-    fontWeight: '600',
-    fontSize: 16,
-  },
-  myNameText: {
-    color: '#FFF',
-    fontWeight: 'bold',
-  },
-  rankRight: {
-    alignItems: 'flex-end',
-  },
-  scorePoints: {
-    color: '#FFF',
-    fontWeight: '900',
-    fontSize: 18,
-  },
-  xpLabel: {
-    color: '#6C63FF',
-    fontSize: 9,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
-  },
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    width: '100%',
-    padding: 20,
-    backgroundColor: '#12121B',
-    borderTopWidth: 1,
-    borderTopColor: '#2A2A3A',
-  },
-  backButton: {
-    backgroundColor: '#6C63FF',
-    flexDirection: 'row',
-    padding: 18,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 5,
-    shadowColor: '#6C63FF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-  },
-  backButtonText: {
-    color: '#FFF',
-    fontWeight: 'bold',
-    fontSize: 16,
-    letterSpacing: 1,
-  },
+  rankLeft: { flexDirection: 'row', alignItems: 'center' },
+  positionText: { color: COLORS.warning, fontWeight: '900', width: 35, fontSize: 16 },
+  avatar: { fontSize: 24, marginRight: 12 },
+  nameText: { color: COLORS.textSecondary, fontWeight: '600', fontSize: 15 },
+  myNameText: { color: COLORS.text, fontWeight: 'bold' },
+  rankRight: { alignItems: 'flex-end' },
+  scorePoints: { color: COLORS.success, fontWeight: '900', fontSize: 16 },
 });
 
 export default Ranking;

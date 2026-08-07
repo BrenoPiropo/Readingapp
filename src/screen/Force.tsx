@@ -1,242 +1,248 @@
+// src/screen/Force.tsx
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Animated, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { useScore } from '../context/ScoreContext'; // Importando o hook do contexto
-import { useNavigation } from '@react-navigation/native'; // Importa o hook de navegação
-import Forcelist from '../components/ForceList'; // Importando a lista de palavras
+import { 
+  View, 
+  Text, 
+  TouchableOpacity, 
+  StyleSheet, 
+  Alert, 
+  ScrollView, 
+  SafeAreaView 
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useScore } from '../context/ScoreContext'; 
+import Forcelist from '../components/ForceList'; 
+import { COLORS, SHADOWS } from '../styles/theme';
+import api from '../service/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const JogoForca = () => {
+const Force = () => {
   const [palavraOculta, setPalavraOculta] = useState<string[]>([]);
   const [tentativasRestantes, setTentativasRestantes] = useState(6);
   const [letrasErradas, setLetrasErradas] = useState<string[]>([]);
   const [letrasCorretas, setLetrasCorretas] = useState<string[]>([]);
   const [jogoTerminado, setJogoTerminado] = useState(false);
-  const [letraDigitada, setLetraDigitada] = useState('');
   const [palavra, setPalavra] = useState('');
-  const [dica, setDica] = useState(''); // Adicionando o estado para a dica
-  const { addGlobalScore, totalScore, addScore } = useScore(); // Usando o hook do contexto para o score
-  const scaleAnim = new Animated.Value(1);  // Animação para feedback
-  const navigation = useNavigation<any>(); // Obtém a instância de navegação
-  
-  const handleGoHome = () => {
-    navigation.navigate('Categories'); // Navega para a tela "Home"
+  const [dica, setDica] = useState('');
+  const [userId, setUserId] = useState<number | null>(null);
+
+  const { addGlobalScore, totalScore, addScore, updateUserXp } = useScore();
+  const router = useRouter();
+
+  const loadUser = async () => {
+    try {
+      const savedId = await AsyncStorage.getItem('@Minerva:userId');
+      if (savedId) setUserId(parseInt(savedId));
+    } catch (e) {}
   };
 
-  // Função para escolher uma palavra aleatória a partir da lista importada
   const escolherPalavra = () => {
-    const palavraAleatoria = Forcelist[Math.floor(Math.random() * Forcelist.length)];
-    setPalavra(palavraAleatoria.palavra);
-    setDica(palavraAleatoria.dica);  // Definindo a dica correspondente
-    setPalavraOculta(new Array(palavraAleatoria.palavra.length).fill('_'));
+    const item = Forcelist[Math.floor(Math.random() * Forcelist.length)];
+    const wordUpper = item.palavra.toLowerCase();
+    setPalavra(wordUpper);
+    setDica(item.dica);
+    setPalavraOculta(new Array(wordUpper.length).fill('_'));
     setTentativasRestantes(6);
     setLetrasErradas([]);
     setLetrasCorretas([]);
     setJogoTerminado(false);
   };
 
-  // Função que lida com o envio de uma letra pelo jogador
-  const tentarLetra = () => {
-    if (letraDigitada.length === 1 && !letrasCorretas.includes(letraDigitada) && !letrasErradas.includes(letraDigitada)) {
-      if (palavra.includes(letraDigitada)) {
-        setLetrasCorretas((prev) => [...prev, letraDigitada]);
-        atualizarPalavraOculta(letraDigitada);
-      } else {
-        setLetrasErradas((prev) => [...prev, letraDigitada]);
-        setTentativasRestantes((prev) => prev - 1);
-      }
-      verificarEstadoJogo();  // Verificar estado do jogo após cada tentativa
-      setLetraDigitada('');
-      verificarEstadoJogo();  // Verificar estado do jogo após cada tentativa
-    } else {
-      Alert.alert('❌ Alerta!', 'Digite uma letra válida!');
-    }
-  };
-
-  // Função para atualizar a palavra oculta com letras corretas
-  const atualizarPalavraOculta = (letra: string) => {
-    const novaPalavraOculta = [...palavraOculta];
-    palavra.split('').forEach((letraPalavra, index) => {
-      if (letraPalavra === letra) {
-        novaPalavraOculta[index] = letra;
-      }
-    });
-    setPalavraOculta(novaPalavraOculta);
-    verificarEstadoJogo();  // Verificar o estado do jogo após atualizar a palavra oculta
-  };
-
-  // Função para verificar se o jogo foi vencido ou perdido
-  const verificarEstadoJogo = () => {
-    if (tentativasRestantes === 0) {
-      setJogoTerminado(true);
-      Alert.alert('Game Over', `The correct word was: ${palavra}`);
-    } else if (!palavraOculta.includes('_')) {
-      setJogoTerminado(true);
-      Alert.alert('Parabéns!', 'Você venceu!');
-    }
-  };
-
-  // Função que o usuário vai chamar para confirmar a palavra
-  const confirmarPalavra = () => {
-    const palavraConfirmada = palavraOculta.join('');
-    if (palavraConfirmada === palavra) {
-      Alert.alert('Parabéns!', 'Você acertou a palavra!');
-      addScore(); // Adiciona 5 pontos ao score
-      addGlobalScore(); // Adiciona 5 pontos ao globalTotalScore
-    } else {
-      Alert.alert('Ops!', 'A palavra está incorreta, tente novamente.');
-    }
-  };
-
   useEffect(() => {
-    escolherPalavra();  // Inicia o jogo com uma palavra aleatória
-  }, []);  // Garantir que o jogo só seja iniciado uma vez
+    loadUser();
+    escolherPalavra();
+  }, []);
 
-  const handleChange = (text: string) => {
-    setLetraDigitada(text.toLowerCase());
+  const tentarLetra = (letra: string) => {
+    if (jogoTerminado || letrasCorretas.includes(letra) || letrasErradas.includes(letra)) return;
+
+    if (palavra.includes(letra)) {
+      const novasCorretas = [...letrasCorretas, letra];
+      setLetrasCorretas(novasCorretas);
+      
+      const novaPalavraOculta = palavra.split('').map((char) => (novasCorretas.includes(char) ? char : '_'));
+      setPalavraOculta(novaPalavraOculta);
+
+      if (!novaPalavraOculta.includes('_')) {
+        setJogoTerminado(true);
+        addScore();
+        addGlobalScore();
+        updateUserXp(10);
+        
+        if (userId) {
+          api.post('/status/registrar', { id_usuario: userId, id_word: 1, tipo: 'acerto' }).catch(() => {});
+        }
+
+        Alert.alert('🎉 Vitória!', `Você acertou a palavra: ${palavra.toUpperCase()}`);
+      }
+    } else {
+      const novasErradas = [...letrasErradas, letra];
+      setLetrasErradas(novasErradas);
+      const restantes = tentativasRestantes - 1;
+      setTentativasRestantes(restantes);
+
+      if (restantes === 0) {
+        setJogoTerminado(true);
+        Alert.alert('Game Over 💀', `A palavra correta era: ${palavra.toUpperCase()}`);
+      }
+    }
   };
+
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz'.split('');
 
   return (
-    <KeyboardAvoidingView 
-      style={{ flex: 1 }} 
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView contentContainerStyle={{  
-          flex: 1,
-          backgroundColor: '#1E1E2E',
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: 20,
-     }}>
-        <Text style={styles.title}>🎮 Force Game</Text>
-        <Text style={styles.score}>🏆 Hits: {totalScore ?? 0}</Text>
-
-        {/* Exibindo a dica */}
-        <Text style={styles.dica}>Tip: {dica}</Text>
-
-        {/* Palavra Oculta */}
-        <Text style={styles.word}>
-          {palavraOculta.join(' ')}
-        </Text>
-
-        {/* Letras Erradas */}
-        <Text style={styles.wrongLetters}>
-          Wrong letters: {letrasErradas.join(', ')}
-        </Text>
-
-        {/* Tentativas Restantes */}
-        <Text style={styles.tentativas}>
-          Remaining attempts: {tentativasRestantes}
-        </Text>
-
-        {/* Entrada de Letra */}
-        <TextInput
-          style={styles.input}
-          placeholder=" "
-          maxLength={1}
-          value={letraDigitada}
-          onChangeText={handleChange}
-        />
-
-        {/* Botão para Submeter a Letra */}
-        <TouchableOpacity style={styles.button} onPress={tentarLetra}>
-          <Text style={styles.buttonText}>Tentar Letra</Text>
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
+        <Text style={styles.headerTitle}>Jogo da Forca 🕹️</Text>
+        <View style={{ width: 24 }} />
+      </View>
 
-        {/* Botão para Confirmar a Palavra */}
-        <TouchableOpacity style={styles.button} onPress={confirmarPalavra}>
-          <Text style={styles.buttonText}>Confirmar Palavra</Text>
-        </TouchableOpacity>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Tip & Attempts Card */}
+        <View style={styles.statsCard}>
+          <Text style={styles.dicaLabel}>DICA:</Text>
+          <Text style={styles.dicaText}>{dica}</Text>
+          
+          <View style={styles.attemptsRow}>
+            <Text style={styles.attemptsLabel}>Tentativas restantes:</Text>
+            <View style={styles.heartsRow}>
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Ionicons 
+                  key={i} 
+                  name={i < tentativasRestantes ? "heart" : "heart-outline"} 
+                  size={20} 
+                  color={COLORS.danger} 
+                  style={{ marginHorizontal: 2 }}
+                />
+              ))}
+            </View>
+          </View>
+        </View>
 
-        {/* Botão de Reiniciar Jogo */}
+        {/* Hidden Word Display */}
+        <View style={styles.wordContainer}>
+          <Text style={styles.wordDisplay}>
+            {palavraOculta.join(' ').toUpperCase()}
+          </Text>
+        </View>
+
+        {/* Digital On-Screen Keyboard */}
+        <View style={styles.keyboard}>
+          {alphabet.map((char) => {
+            const isCorrect = letrasCorretas.includes(char);
+            const isWrong = letrasErradas.includes(char);
+            const isUsed = isCorrect || isWrong;
+
+            return (
+              <TouchableOpacity
+                key={char}
+                style={[
+                  styles.keyBtn,
+                  isCorrect && styles.keyCorrect,
+                  isWrong && styles.keyWrong,
+                  isUsed && styles.keyDisabled,
+                ]}
+                onPress={() => tentarLetra(char)}
+                disabled={isUsed || jogoTerminado}
+              >
+                <Text style={[styles.keyText, isUsed && styles.keyTextDisabled]}>
+                  {char.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Restart Button */}
         <TouchableOpacity style={styles.resetButton} onPress={escolherPalavra}>
-          <Text style={styles.buttonText}>Reiniciar Jogo    </Text>
+          <Ionicons name="refresh" size={18} color="#FFF" style={{ marginRight: 8 }} />
+          <Text style={styles.resetButtonText}>NOVA PALAVRA</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.resetButton} onPress={handleGoHome}>
-          <Text style={styles.buttonText}>Voltar para o inicio</Text>
-        </TouchableOpacity>
-
-        {jogoTerminado && (
-          <TouchableOpacity style={styles.startNewGame} onPress={escolherPalavra}>
-            <Text style={styles.buttonText}>Start New Game</Text>
-          </TouchableOpacity>
-        )}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#FFF',
-    marginBottom: 20,
-    textAlign: 'center',
+  container: { flex: 1, backgroundColor: COLORS.background },
+  header: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    paddingHorizontal: 20, 
+    paddingVertical: 14,
+    backgroundColor: COLORS.cardBackground,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  score: {
-    fontSize: 18,
-    color: '#D9D9D9',
-    marginBottom: 20,
-    textAlign: 'center',
+  backBtn: { padding: 4 },
+  headerTitle: { color: COLORS.text, fontSize: 18, fontWeight: 'bold' },
+  scrollContent: { padding: 20, alignItems: 'center' },
+  statsCard: {
+    backgroundColor: COLORS.cardBackgroundTransparent,
+    padding: 18,
+    borderRadius: 20,
+    width: '100%',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: 24,
+    ...SHADOWS.card,
   },
-  dica: {
-    fontSize: 18,
-    color: '#FFD700',  // Cor para a dica
-    marginBottom: 20,
+  dicaLabel: { color: COLORS.warning, fontSize: 11, fontWeight: 'bold', letterSpacing: 1, marginBottom: 2 },
+  dicaText: { color: COLORS.text, fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginBottom: 14 },
+  attemptsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border },
+  attemptsLabel: { color: COLORS.textMuted, fontSize: 12, fontWeight: '600' },
+  heartsRow: { flexDirection: 'row' },
+  wordContainer: {
+    backgroundColor: COLORS.surface,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    width: '100%',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    marginBottom: 24,
   },
-  word: {
-    fontSize: 40,
-    color: '#FFF',
-    marginBottom: 20,
+  wordDisplay: { fontSize: 32, fontWeight: '900', color: COLORS.secondary, letterSpacing: 8 },
+  keyboard: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    width: '100%',
+    marginBottom: 24,
   },
-  wrongLetters: {
-    fontSize: 16,
-    color: '#FF6347',
-    marginBottom: 20,
-  },
-  tentativas: {
-    fontSize: 18,
-    color: '#FFD700',
-    marginBottom: 20,
-  },
-  input: {
-    width: 60,
-    height: 60,
-    backgroundColor: '#FFF',
-    fontSize: 24,
-    textAlign: 'center',
+  keyBtn: {
+    width: 38,
+    height: 44,
+    backgroundColor: COLORS.surfaceLight,
+    justifyContent: 'center',
+    alignItems: 'center',
     borderRadius: 10,
-    marginBottom: 20,
+    margin: 4,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  button: {
-    backgroundColor: '#00A86B',
-    paddingVertical: 15,
-    paddingHorizontal: 30,
-    borderRadius: 25,
-    alignItems: 'center',
-    marginBottom: 20,
-    width: 250,
-  },
-  buttonText: {
-    color: '#FFF',
-    fontSize: 18,
-  },
-  startNewGame: {
-    backgroundColor: '#6A5ACD',
-    paddingVertical: 15,
-    paddingHorizontal: 30,
-    borderRadius: 25,
-    alignItems: 'center',
-    marginTop: 20,
-  },
+  keyCorrect: { backgroundColor: 'rgba(0, 255, 157, 0.25)', borderColor: COLORS.success },
+  keyWrong: { backgroundColor: 'rgba(255, 56, 92, 0.25)', borderColor: COLORS.danger },
+  keyDisabled: { opacity: 0.5 },
+  keyText: { color: COLORS.text, fontWeight: 'bold', fontSize: 16 },
+  keyTextDisabled: { color: COLORS.textMuted },
   resetButton: {
-    backgroundColor: '#DC143C',
-    paddingVertical: 15,
-    paddingHorizontal: 30,
-    borderRadius: 25,
+    backgroundColor: COLORS.primary,
+    flexDirection: 'row',
+    paddingVertical: 16,
+    paddingHorizontal: 32,
+    borderRadius: 16,
     alignItems: 'center',
-    marginTop: 10,
+    ...SHADOWS.glowPrimary,
   },
+  resetButtonText: { color: COLORS.text, fontWeight: 'bold', fontSize: 14, letterSpacing: 1 },
 });
 
-export default JogoForca;
+export default Force;

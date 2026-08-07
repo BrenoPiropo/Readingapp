@@ -1,37 +1,63 @@
-// src/services/aiService.ts
-import wordDictionary from '../components/lista'; // Importamos sua lista original
+// src/service/aiService.tsx
+import wordDictionary from '../components/lista';
+import api from './api';
 
-const API_KEY = "AIzaSyCJ6Os_C5RdiQhksd4u7a9Q5L_Npu6gSio"; 
-const BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
+export interface ChatMessage {
+  id: string;
+  sender: 'user' | 'ai';
+  text: string;
+  correction?: string;
+  translation?: string;
+  timestamp: Date;
+}
 
 export const getWordFromAI = async (currentScore: number) => {
-  const difficulty = currentScore > 50 ? "advanced" : "beginner";
-  const prompt = `Generate an English word (${difficulty}). Return JSON: {"key": "word", "result": "translation", "example": "sentence"}`;
-
   try {
-    const response = await fetch(`${BASE_URL}?key=${API_KEY}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-    });
-
-    const data = await response.json();
-
-    // Se houver erro de cota (o seu erro atual), vamos para a lista local
-    if (data.error) {
-      console.log("⚠️ Cota atingida. Usando banco de dados local temporário...");
-      return getLocalFallbackWord();
+    const response = await api.get('/words/pratica?limit=1');
+    if (response.data && response.data.length > 0) {
+      const selected = response.data[0];
+      return {
+        key: selected.nome,
+        result: selected.traducao,
+        example: selected.exemplo
+      };
     }
-
-    const aiText = data.candidates[0].content.parts[0].text;
-    return JSON.parse(aiText.replace(/```json|```/g, "").trim());
-
+    return getLocalFallbackWord();
   } catch (error) {
     return getLocalFallbackWord();
   }
 };
 
-// Função que sorteia uma palavra da sua lista antiga para o app não parar
+export const chatWithAiTutor = async (userMessage: string, history: ChatMessage[]) => {
+  try {
+    // Comunicação segura via backend Node.js / NestJS (Protege a chave de API)
+    const response = await api.post('/words/ai-tutor', {
+      userMessage,
+      history: history.map(h => ({ sender: h.sender, text: h.text }))
+    });
+
+    if (response.data && response.data.reply) {
+      return {
+        reply: response.data.reply,
+        translation: response.data.translation || '',
+        correction: response.data.correction || ''
+      };
+    }
+
+    return getFallbackAiResponse();
+
+  } catch (error) {
+    console.log("Erro na comunicação com AI Tutor via backend, usando resposta segura de fallback.");
+    return getFallbackAiResponse();
+  }
+};
+
+const getFallbackAiResponse = () => ({
+  reply: "Great job! Keep practicing your English every day. Tell me about your day!",
+  translation: "Bom trabalho! Continue praticando seu inglês todos os dias. Me conte sobre o seu dia!",
+  correction: ""
+});
+
 const getLocalFallbackWord = () => {
   const randomIndex = Math.floor(Math.random() * wordDictionary.length);
   const word = wordDictionary[randomIndex];

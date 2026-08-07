@@ -1,66 +1,206 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+// src/screen/Categories.tsx
+import React, { useState, useEffect } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  ScrollView, 
+  SafeAreaView, 
+  ActivityIndicator, 
+  TouchableOpacity, 
+  Alert 
+} from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { useRouter } from 'expo-router'; 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons'; 
 import ProgressBar from '../components/progressBar';
-import { useScore } from '../context/ScoreContext';
 import CategoryCard from '../components/CategoryCard'; 
+import api from '../service/api'; 
+import { COLORS, SHADOWS } from '../styles/theme';
+import { useScore } from '../context/ScoreContext';
 
 const Categories = () => {
-  const navigation = useNavigation<any>();
-  const { totalScore } = useScore();
-  
-  const DAILY_GOAL = 100;
-  // Cálculo do nível baseado no XP total
-  const currentLevel = Math.floor(totalScore / 100) + 1;
+  const isFocused = useIsFocused(); 
+  const router = useRouter();
+  const { userProfile, setUserProfile } = useScore();
+  const [loading, setLoading] = useState(true);
+
+  const fetchUserProfile = async () => {
+    try {
+      setLoading(true);
+      const response = await api.get('/auth/me');
+      if (response.data) {
+        setUserProfile(response.data);
+      }
+    } catch (error) {
+      console.error("Erro ao buscar perfil nas Categorias:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Sair da Conta",
+      "Deseja realmente encerrar sua sessão?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        { 
+          text: "Sair", 
+          style: "destructive",
+          onPress: async () => {
+            await AsyncStorage.removeItem('@Minerva:token');
+            await AsyncStorage.removeItem('@Minerva:userId');
+            await AsyncStorage.removeItem('@Minerva:user');
+            setUserProfile(null);
+            router.replace('/');
+          }
+        }
+      ]
+    );
+  };
+
+  useEffect(() => {
+    if (isFocused) {
+      fetchUserProfile();
+    }
+  }, [isFocused]);
 
   const categories = [
-    { name: 'Words', screen: 'Home', color: '#6C63FF' },
-    { name: 'Charade', screen: 'Charade', color: '#FF6584' },
-    { name: 'Review', screen: 'Review', color: '#43E97B' },
-    { name: 'Ranking', screen: 'Ranking', color: '#FBC02D' }
+    { 
+      name: 'Vocabulário', 
+      subtitle: 'Pratique palavras e áudio', 
+      screen: 'Home', 
+      icon: 'card-outline' as const, 
+      color: COLORS.primary,
+      badge: 'POPULAR'
+    },
+    { 
+      name: 'Tutor IA', 
+      subtitle: 'Converse em inglês com IA', 
+      screen: 'AiTutor', 
+      icon: 'sparkles-outline' as const, 
+      color: COLORS.secondary,
+      badge: 'NOVO 🤖'
+    },
+    { 
+      name: 'Revisão (SRS)', 
+      subtitle: 'Pratique seus erros', 
+      screen: 'Review', 
+      icon: 'repeat-outline' as const, 
+      color: COLORS.success,
+    },
+    { 
+      name: 'Desafios Diários', 
+      subtitle: 'Ganhe XP e metas', 
+      screen: 'Quests', 
+      icon: 'trophy-outline' as const, 
+      color: COLORS.warning,
+    },
+    { 
+      name: 'Ranking Global', 
+      subtitle: 'Dispute no topo', 
+      screen: 'Ranking', 
+      icon: 'podium-outline' as const, 
+      color: '#FFB800',
+    },
+    { 
+      name: 'Enigma Master', 
+      subtitle: 'Adivinhe as charadas', 
+      screen: 'Charade', 
+      icon: 'help-circle-outline' as const, 
+      color: COLORS.accent,
+    },
+    { 
+      name: 'Jogo da Forca', 
+      subtitle: 'Descubra a palavra', 
+      screen: 'Force', 
+      icon: 'game-controller-outline' as const, 
+      color: '#9E77ED',
+    },
+    { 
+      name: 'Embaralhar', 
+      subtitle: 'Ordene as letras', 
+      screen: 'WordScramble', 
+      icon: 'grid-outline' as const, 
+      color: '#00E5FF',
+    },
   ];
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         
-        {/* --- SEÇÃO DE PERFIL --- */}
+        {/* Top Header Card */}
         <View style={styles.profileSection}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarEmoji}>👤</Text>
-          </View>
-          <View>
-            <Text style={styles.welcomeText}>Bem-vindo,</Text>
-            <Text style={styles.levelText}>Explorador Nível {currentLevel}</Text>
+          <TouchableOpacity 
+            style={styles.profileInfo} 
+            onPress={() => router.push('/perfil' as any)}
+          >
+            <View style={styles.avatarCircle}>
+              {loading ? (
+                <ActivityIndicator size="small" color={COLORS.secondary} />
+              ) : (
+                <Text style={styles.avatarEmoji}>
+                  {userProfile?.nome?.charAt(0).toUpperCase() || '👤'}
+                </Text>
+              )}
+            </View>
+            <View>
+              <Text style={styles.welcomeText}>Bem-vindo de volta,</Text>
+              <Text style={styles.levelText}>{userProfile?.nome || 'Explorador'}</Text>
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.rightActions}>
+            <View style={styles.streakBadge}>
+              <Text style={styles.streakText}>🔥 {userProfile?.ofensiva_atual || 0} dias</Text>
+            </View>
+
+            <TouchableOpacity 
+              style={styles.profileBtn} 
+              onPress={() => router.push('/perfil' as any)}
+            >
+              <Ionicons name="person-circle-outline" size={24} color={COLORS.secondary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+              <Ionicons name="log-out-outline" size={22} color={COLORS.danger} />
+            </TouchableOpacity>
           </View>
         </View>
 
-        {/* Header Section com a Barra de Progresso */}
-        <View style={styles.header}>
-          <ProgressBar progress={totalScore} />
+        {/* Progress & Goal Section */}
+        <View style={styles.progressCard}>
+          <ProgressBar progress={userProfile?.xp_total ?? 0} maxGoal={100} />
           <View style={styles.scoreRow}>
-            <Text style={styles.scoreText}>PONTUAÇÃO TOTAL: {totalScore} XP</Text>
-            <Text style={styles.goalText}>Próximo LVL em: {100 - (totalScore % 100)} XP</Text>
+            <Text style={styles.scoreText}>
+              PONTUAÇÃO TOTAL: <Text style={{ color: COLORS.warning }}>{userProfile?.xp_total ?? 0} XP</Text>
+            </Text>
+            <Text style={styles.goalText}>
+              NÍVEL {userProfile?.nivel || 1}
+            </Text>
           </View>
         </View>
 
-        {totalScore >= DAILY_GOAL ? (
-          <View style={styles.successBanner}>
-            <Text style={styles.successText}>🔥 Meta batida! Continue evoluindo.</Text>
-          </View>
-        ) : (
-          <Text style={styles.mainTitle}>O que vamos treinar hoje?</Text>
-        )}
+        {/* Main Section Header */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.mainTitle}>O que vamos praticar hoje?</Text>
+          <Text style={styles.subTitle}>Escolha um modo de estudo gamificado abaixo:</Text>
+        </View>
 
-        {/* Categories Grid - Todos sempre habilitados */}
+        {/* Grid of Categories */}
         <View style={styles.grid}>
           {categories.map((item, index) => (
             <CategoryCard 
               key={index}
               name={item.name}
+              subtitle={item.subtitle}
+              iconName={item.icon}
               color={item.color}
-              disabled={false}
-              onPress={() => navigation.navigate(item.screen)}
+              badgeText={item.badge}
+              onPress={() => router.push(item.screen as any)}
             />
           ))}
         </View>
@@ -71,77 +211,67 @@ const Categories = () => {
 };
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#12121B',
-  },
-  scrollContainer: {
-    padding: 20,
-    alignItems: 'center',
-  },
-  // Estilos do Perfil
-  profileSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    marginBottom: 20,
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  scrollContainer: { padding: 20, paddingBottom: 40 },
+  profileSection: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between',
+    width: '100%', 
+    marginBottom: 20, 
     marginTop: 10,
-  },
-  avatarCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#1E1E2E',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 15,
+    backgroundColor: COLORS.cardBackgroundTransparent,
+    padding: 14,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#6C63FF',
+    borderColor: COLORS.border,
+    ...SHADOWS.card,
   },
-  avatarEmoji: { fontSize: 24 },
-  welcomeText: { color: '#666', fontSize: 12 },
-  levelText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
-  
-  header: {
-    width: '100%',
-    marginBottom: 30,
-    paddingTop: 10,
+  profileInfo: { flexDirection: 'row', alignItems: 'center' },
+  avatarCircle: { 
+    width: 44, 
+    height: 44, 
+    borderRadius: 22, 
+    backgroundColor: COLORS.surface, 
+    justifyContent: 'center', 
+    alignItems: 'center', 
+    marginRight: 12, 
+    borderWidth: 1.5, 
+    borderColor: COLORS.primaryGlow 
   },
-  scoreRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 8,
+  avatarEmoji: { fontSize: 18, color: COLORS.text, fontWeight: 'bold' },
+  welcomeText: { color: COLORS.textMuted, fontSize: 11 },
+  levelText: { color: COLORS.text, fontSize: 15, fontWeight: 'bold' },
+  rightActions: { flexDirection: 'row', alignItems: 'center' },
+  streakBadge: { 
+    backgroundColor: 'rgba(255, 56, 92, 0.15)', 
+    paddingHorizontal: 10, 
+    paddingVertical: 6, 
+    borderRadius: 14, 
+    borderWidth: 1, 
+    borderColor: COLORS.danger, 
+    marginRight: 8 
   },
-  scoreText: { color: '#FFF', fontWeight: 'bold', fontSize: 12 },
-  goalText: { color: '#666', fontSize: 12 },
-  mainTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#FFF',
-    alignSelf: 'flex-start',
-    marginBottom: 20,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  successBanner: {
-    backgroundColor: 'rgba(67, 233, 123, 0.1)',
-    padding: 15,
-    borderRadius: 16,
-    width: '100%',
-    marginBottom: 25,
+  streakText: { color: COLORS.danger, fontWeight: 'bold', fontSize: 12 },
+  profileBtn: { padding: 6, marginRight: 4 },
+  logoutButton: { padding: 6 },
+  progressCard: { 
+    width: '100%', 
+    marginBottom: 24, 
+    backgroundColor: COLORS.cardBackgroundTransparent,
+    padding: 16,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#43E97B',
+    borderColor: COLORS.border,
+    ...SHADOWS.card,
   },
-  successText: {
-    color: '#43E97B',
-    textAlign: 'center',
-    fontWeight: 'bold',
-    fontSize: 14,
-  }
+  scoreRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  scoreText: { color: COLORS.textSecondary, fontWeight: 'bold', fontSize: 12 },
+  goalText: { color: COLORS.success, fontSize: 12, fontWeight: 'bold' },
+  sectionHeader: { width: '100%', marginBottom: 16 },
+  mainTitle: { fontSize: 22, fontWeight: '900', color: COLORS.text },
+  subTitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', width: '100%' },
 });
 
 export default Categories;
