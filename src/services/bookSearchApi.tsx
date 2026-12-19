@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { canonicalIsbn, canonicalEdition } from './bookDraft';
 
 // === OPEN LIBRARY API CLIENT ===
 // Gratuita, sem API key necessária
@@ -20,7 +21,10 @@ export interface BookSearchResult {
   totalPages: number;
   firstPublishYear: number | null;
   isbn: string | null;
-  key: string; // Open Library key (ex: /works/OL123W)
+  key: string; // Open Library work key
+  editionKey?: string;
+  publisher?: string;
+  publishDate?: string;
 }
 
 // === LISTA PRÉ-DEFINIDA DE LIVROS POPULARES ===
@@ -237,7 +241,7 @@ export async function searchBooks(query: string, limit: number = 10, signal?: Ab
       params: {
         q: query.trim(),
         limit,
-        fields: 'title,author_name,number_of_pages_median,cover_i,first_publish_year,isbn,key',
+        fields: 'title,author_name,cover_i,first_publish_year,key',
       },
     });
 
@@ -245,14 +249,12 @@ export async function searchBooks(query: string, limit: number = 10, signal?: Ab
     if (!Array.isArray(docs)) throw new Error("Resposta inválida da busca");
 
     return docs.map((doc: any, index: number) => {
-      const isbn = doc.isbn?.[0] || null;
+      const isbn = null; // Work-level ISBNs are not paired with a particular edition.
       const coverId = doc.cover_i;
 
       // Monta a URL da capa (prioriza ISBN, fallback para cover_id)
       let coverUrl: string | null = null;
-      if (isbn) {
-        coverUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg`;
-      } else if (coverId) {
+      if (coverId) {
         coverUrl = `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
       }
 
@@ -261,7 +263,7 @@ export async function searchBooks(query: string, limit: number = 10, signal?: Ab
         title: doc.title || 'Título desconhecido',
         author: doc.author_name?.[0] || 'Autor desconhecido',
         coverUrl,
-        totalPages: doc.number_of_pages_median || 0,
+        totalPages: 0,
         firstPublishYear: doc.first_publish_year || null,
         isbn,
         key: doc.key || '',
@@ -385,3 +387,29 @@ export async function getPopularBySubject(subject: string, limit: number = 10): 
 }
 
 export default openLibrary;
+// Discover concrete editions of the chosen work; never pair a work-level median with an arbitrary ISBN.
+export async function searchBookEditions(work: BookSearchResult, signal?: AbortSignal): Promise<BookSearchResult[]> {
+  const workId = work.key.trim().replace(/^\/works\//i, '').toUpperCase();
+  if (!/^OL\d{1,20}W$/.test(workId)) return [];
+  const response = await openLibrary.get('/works/' + workId + '/editions.json', { params: { limit: 50 }, signal });
+  if (!Array.isArray(response.data?.entries)) throw new Error('Resposta inválida de edições.');
+  const results: BookSearchResult[] = [];
+  const seen = new Set<string>();
+  for (const item of response.data.entries) {
+    let editionKey: string | null;
+    try { editionKey = canonicalEdition(String(item.key ?? '')); } catch { continue; }
+    if (!editionKey || seen.has(editionKey)) continue;
+    seen.add(editionKey);
+    let isbn: string | null = null;
+    for (const value of [...(Array.isArray(item.isbn_13) ? item.isbn_13 : []), ...(Array.isArray(item.isbn_10) ? item.isbn_10 : [])]) {
+      try { isbn = canonicalIsbn(String(value)); if (isbn) break; } catch { /* Try another identifier. */ }
+    }
+    const coverId=Array.isArray(item.covers)?item.covers.find((c:unknown)=>typeof c==='number'&&c>0):null;
+    results.push({ id:editionKey, key:work.key, editionKey, isbn, title:typeof item.title==='string'?item.title:work.title,
+      author:work.author, totalPages:Number.isInteger(item.number_of_pages)&&item.number_of_pages>0?item.number_of_pages:0,
+      firstPublishYear:null, publisher:Array.isArray(item.publishers)?item.publishers.filter((p:unknown)=>typeof p==='string').join(', '):undefined,
+      publishDate:typeof item.publish_date==='string'?item.publish_date:undefined,
+      coverUrl:coverId?'https://covers.openlibrary.org/b/id/'+coverId+'-M.jpg':isbn?'https://covers.openlibrary.org/b/isbn/'+isbn+'-M.jpg':null });
+  }
+  return results;
+}

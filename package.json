@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test:fs02": "node --test scripts/test-fs02.cjs",
     "test:fs06": "node --test scripts/test-fs06.cjs",
-    "test:fs07-fs08": "node --test scripts/test-fs07-fs08.cjs"
+    "test:fs07-fs08": "node --test scripts/test-fs07-fs08.cjs",
+    "test:fs09": "node --test scripts/test-fs09.cjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

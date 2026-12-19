@@ -251,8 +251,8 @@ export function BookDetailsScreen() {
               <Text style={styles.backIcon}>←</Text>
             </TouchableOpacity>
             <Text style={styles.navTitle}>Detalhes do Livro</Text>
-            <TouchableOpacity style={styles.menuButton} activeOpacity={0.7}>
-              <Text style={styles.menuIcon}>⋯</Text>
+            <TouchableOpacity style={styles.menuButton} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Editar livro" onPress={()=>router.push({pathname:"/edit-book",params:{id:String(book.id)}} as any)}>
+              <Text style={[styles.menuIcon,{fontSize:12}]}>Editar</Text>
             </TouchableOpacity>
           </View>
 
