@@ -15,7 +15,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../services/api';
 import { useSession } from '../../auth/SessionProvider';
-import { loadStreak, StreakData } from '../../services/streakService';
+import { calculateStreak, StreakData } from '../../services/streakService';
 import { StreakWidget } from '../../../components/StreakWidget';
 import { styles, getCoverGradient, Colors } from './styles';
 
@@ -23,6 +23,7 @@ interface Session {
   id: number;
   startPage: number;
   endPage: number;
+  readAt: string;
 }
 
 interface Book {
@@ -30,6 +31,7 @@ interface Book {
   title: string;
   author: string;
   totalPages: number;
+  currentPage: number;
   status: string;
   coverUrl: string | null;
   sessions: Session[];
@@ -113,9 +115,7 @@ const StatsRow = ({ books, streak }: { books: Book[]; streak: number }) => {
     b.status?.toLowerCase() === 'reading' || b.status?.toLowerCase() === 'lendo'
   ).length;
   const totalPages = books.reduce((acc, book) => {
-    const currentPage = book.sessions?.length > 0
-      ? Math.max(...book.sessions.map(s => s.endPage))
-      : 0;
+    const currentPage = book.currentPage ?? 0;
     return acc + currentPage;
   }, 0);
 
@@ -155,12 +155,9 @@ export function HomeScreen() {
 
   const fetchBooks = async () => {
     try {
-      const [booksRes, streak] = await Promise.all([
-        api.get('/books'),
-        loadStreak(),
-      ]);
+      const booksRes = await api.get<Book[]>('/books');
       setBooks(booksRes.data);
-      setStreakData(streak);
+      setStreakData(calculateStreak(booksRes.data.flatMap(book => (book.sessions ?? []).map(session => session.readAt))));
 
       Animated.parallel([
         Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
@@ -178,9 +175,8 @@ export function HomeScreen() {
 
   const onRefresh = () => { setRefreshing(true); fetchBooks(); };
 
-  const getProgress = (sessions: Session[] = [], total: number) => {
+  const getProgress = (currentPage: number, total: number) => {
     if (!total || total <= 0) return { factor: 0, percentage: 0 };
-    const currentPage = sessions.length > 0 ? Math.max(...sessions.map(s => s.endPage)) : 0;
     const factor = Math.min(currentPage / total, 1);
     return { factor, percentage: factor * 100 };
   };
@@ -212,13 +208,13 @@ export function HomeScreen() {
                 <Text style={{ color: Colors.textPrimary, fontSize: 16, flex: 1 }} numberOfLines={1}>{user?.name}</Text>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sair da conta" onPress={() => void signOut()}><Text style={{ color: Colors.accent, padding: 10 }}>Sair</Text></TouchableOpacity>
               </View>
-              <StreakWidget />
+              <StreakWidget streakData={streakData} />
               <StatsRow books={books} streak={streakData?.currentStreak || 0} />
               <Text style={styles.sectionTitle}>Sua Estante</Text>
             </View>
           }
           renderItem={({ item }) => {
-            const { factor, percentage } = getProgress(item.sessions, item.totalPages);
+            const { factor, percentage } = getProgress(item.currentPage ?? 0, item.totalPages);
             return (
               <TouchableOpacity
                 style={styles.card}

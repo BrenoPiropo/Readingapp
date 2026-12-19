@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test:fs02": "node --test scripts/test-fs02.cjs"
+    "test:fs02": "node --test scripts/test-fs02.cjs",
+    "test:fs06": "node --test scripts/test-fs06.cjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

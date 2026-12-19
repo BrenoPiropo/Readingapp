@@ -43,6 +43,7 @@ interface BookDetails {
   title: string;
   author: string;
   totalPages: number;
+  currentPage: number;
   status: string;
   coverUrl: string | null;
   sessions: Session[];
@@ -224,10 +225,7 @@ export function BookDetailsScreen() {
 
   if (!book) return null;
 
-  const currentPage =
-    book.sessions?.length > 0
-      ? Math.max(...book.sessions.map((s) => s.endPage))
-      : 0;
+  const currentPage = book.currentPage ?? 0;
   const pagesRemaining = Math.max(book.totalPages - currentPage, 0);
   const percentRead =
     book.totalPages > 0

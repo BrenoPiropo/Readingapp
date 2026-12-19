@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -14,7 +14,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../services/api';
 import { styles } from './styles';
-import { registerReading } from '../../services/streakService';
+import { SessionSubmission } from '../../services/sessionSubmission';
 
 export function CreateSessionScreen() {
   const { bookId } = useLocalSearchParams();
@@ -23,44 +23,37 @@ export function CreateSessionScreen() {
   const [startPage, setStartPage] = useState('');
   const [endPage, setEndPage] = useState('');
   const [loading, setLoading] = useState(false);
+  const saving = useRef(false);
+  const submission = useRef(new SessionSubmission()).current;
 
   const handleSaveSession = async () => {
-    const start = parseInt(startPage, 10);
-    const end = parseInt(endPage, 10);
-    if (isNaN(start) || isNaN(end)) {
+    if (saving.current) return;
+    const start = Number(startPage);
+    const end = Number(endPage);
+    if (!startPage.trim() || !endPage.trim() || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < 1) {
       Alert.alert("Campos vazios", "Preencha as páginas de início e fim.");
       return;
     }
 
-    if (end <= start) {
-      Alert.alert("Sequência inválida", "A página final deve ser maior que a inicial.");
+    if (end < start) {
+      Alert.alert("Sequência inválida", "A página final não pode ser menor que a inicial.");
       return;
     }
 
+    saving.current = true;
     setLoading(true);
     try {
-      // FORMATAÇÃO DA DATA PARA O MYSQL (YYYY-MM-DD)
-      const result = await registerReading();
-      if (result.isNewRecord) Alert.alert('🏆 Novo Recorde!', `${result.streak} dias!`);
-      const today = new Date();
-      const formattedDate = today.toISOString().split('T')[0]; // Pega apenas '2026-03-19'
-
-      const payload = {
-        bookId: Number(bookId),
-        startPage: start,
-        endPage: end,
-        durationMinutes: 0,
-        readAt: formattedDate // Agora enviamos no formato que o MySQL aceita
-      };
-
-      await api.post('/sessions', payload);
+      const saved = await submission.submit(Number(bookId), start, end,
+        (payload, key) => api.post('/sessions', payload, { headers: { 'Idempotency-Key': key } }));
+      if (!saved) return;
 
       Alert.alert("Sucesso!", "Sessão registrada com sucesso.");
       router.replace('/');
     } catch (error: any) {
       console.log("Erro detalhado do Backend:", error.response?.data);
-      Alert.alert("Erro ao salvar", "O servidor rejeitou os dados. Verifique o console.");
+      Alert.alert("Erro ao salvar", "Não foi possível confirmar a sessão. Tente novamente com os mesmos dados.");
     } finally {
+      saving.current = false;
       setLoading(false);
     }
   };

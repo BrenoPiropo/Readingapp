@@ -1,9 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
-import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  loadStreak,
   getWeekStreakStatus,
   StreakData,
 } from '../src/services/streakService';
@@ -19,37 +17,23 @@ const StreakColors = {
   todayBorder: 'rgba(56, 189, 248, 0.4)',
 };
 
-export function StreakWidget() {
+export function StreakWidget({ streakData }: { streakData: StreakData | null }) {
   const insets = useSafeAreaInsets();
-  const [streakData, setStreakData] = useState<StreakData | null>(null);
-  const [weekDays, setWeekDays] = useState<
-    { date: string; label: string; read: boolean; isToday: boolean }[]
-  >([]);
   const [flameScale] = useState(new Animated.Value(1));
-
-  const loadData = useCallback(async () => {
-    const streak = await loadStreak();
-    const week = await getWeekStreakStatus();
-    setStreakData(streak);
-    setWeekDays(week);
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadData();
-    }, [loadData])
-  );
+  const weekDays = streakData ? getWeekStreakStatus(streakData) : [];
 
   useEffect(() => {
     if (streakData && streakData.currentStreak > 0) {
-      Animated.loop(
+      const animation = Animated.loop(
         Animated.sequence([
           Animated.timing(flameScale, { toValue: 1.15, duration: 600, useNativeDriver: true }),
           Animated.timing(flameScale, { toValue: 1, duration: 600, useNativeDriver: true }),
         ])
-      ).start();
+      );
+      animation.start();
+      return () => animation.stop();
     }
-  }, [streakData?.currentStreak]);
+  }, [streakData?.currentStreak, flameScale]);
 
   if (!streakData) return null;
 
