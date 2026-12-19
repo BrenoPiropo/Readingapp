@@ -1,98 +1,74 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, ScrollView } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
+import { View,Text,TextInput,TouchableOpacity,Alert,ActivityIndicator,ScrollView,KeyboardAvoidingView,Platform } from 'react-native';
+import { useLocalSearchParams,useRouter,useFocusEffect } from 'expo-router';
 import api from '../../services/api';
 import { styles } from './styles';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { backOrReplace,bookRoute } from '../../services/navigation';
+import { LatestRequest,RequestState } from '../../services/latestRequest';
+import { validateReview,reviewDraft,reviewRequest,ReviewData,contentError,CONTENT_MAX } from '../../services/contentRules';
+import { parsePage } from '../../services/readingRules';
+import { RequestError } from '../../../components/RequestError';
 
-export function CreateReviewScreen() {
-  const { bookId } = useLocalSearchParams();
-  const router = useRouter();
-  
-  const [rating, setRating] = useState(0);
-  // 1. Mudamos de 'comment' para 'content' para bater com o DTO
-  const [content, setContent] = useState('');
-  const [loading, setLoading] = useState(false);
+interface BookContext { id:number; review?:ReviewData|null }
+export function CreateReviewScreen(){
+  const {bookId:rawId}=useLocalSearchParams();
+  const bookId=parsePage(rawId);
+  const router=useRouter();
+  const [context,setContext]=useState<RequestState<BookContext>>({status:'loading'});
+  const [rating,setRating]=useState(0);
+  const [content,setContent]=useState('');
+  const [reviewId,setReviewId]=useState<number|null>(null);
+  const [loading,setLoading]=useState(false);
+  const busy=useRef(false);
+  const gate=useRef(new LatestRequest<BookContext>()).current;
+  const load=useCallback(()=>{
+    if(bookId===null){setContext({status:'error',message:'Livro inválido.'});return;}
+    gate.run(async signal=>(await api.get<BookContext>('/books/'+bookId+'/summary',{signal})).data,state=>{
+      if(state.status==='success'){
+        const draft=reviewDraft(state.data.review);
+        setRating(draft.rating);setContent(draft.content);setReviewId(draft.reviewId);
+      }
+      setContext(state);
+    });
+  },[bookId,gate]);
+  useFocusEffect(useCallback(()=>{load();return()=>gate.cancel();},[load,gate]));
 
-  const handleSaveReview = async () => {
-    // Validação de nota
-    if (rating === 0) {
-      Alert.alert("Aviso", "Por favor, selecione uma nota de 1 a 5 estrelas.");
-      return;
-    }
-
-    // 2. Nova validação: O texto precisa ter no mínimo 10 caracteres
-    if (content.trim().length < 10) {
-      Alert.alert("Aviso", "Sua resenha deve ter pelo menos 10 caracteres.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // 3. Enviando 'content' com o nome exato que o NestJS pede
-      await api.post('/reviews', {
-        bookId: Number(bookId),
-        rating: rating,
-        content: content.trim(),
-      });
-
-      Alert.alert("Sucesso", "Sua avaliação foi publicada!");
-      router.back();
-    } catch (error: any) {
-      // Melhorando a captura de erro para o alerta
-      const serverMessage = error.response?.data?.message;
-      const displayMessage = Array.isArray(serverMessage) ? serverMessage[0] : serverMessage;
-      
-      Alert.alert("Erro ao Salvar", displayMessage || "Você já avaliou este livro ou ocorreu um erro de conexão.");
-      console.log("ERRO NESTJS:", error.response?.data);
-    } finally {
-      setLoading(false);
-    }
+  const save=async()=>{
+    if(busy.current||context.status!=='success'||bookId===null)return;
+    let fields;
+    try{fields=validateReview(content,rating);}catch(e){Alert.alert('Aviso',(e as Error).message);return;}
+    busy.current=true;setLoading(true);
+    try{
+      const request=reviewRequest(bookId,reviewId,fields);
+      if(request.method==='PATCH')await api.patch(request.path,request.body);
+      else await api.post(request.path,request.body);
+      backOrReplace(router,bookId!==null?bookRoute(bookId):'/');
+    }catch(e){Alert.alert('Erro ao salvar',contentError(e));}
+    finally{busy.current=false;setLoading(false);}
   };
-
-  return (
-    <ScrollView style={styles.container}>
-      <View style={styles.content}>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 20 }}>
-          <Text style={{ color: '#38BDF8', fontSize: 16 }}>✕ Cancelar</Text>
-        </TouchableOpacity>
-
-        <View style={styles.header}>
-          <Text style={styles.title}>Avaliação</Text>
-          <Text style={styles.subtitle}>O que você achou desta leitura?</Text>
-        </View>
-
+  return <SafeAreaView style={styles.container}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}><ScrollView keyboardShouldPersistTaps="handled">
+    <View style={styles.content}>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:loading}} disabled={loading} onPress={()=>backOrReplace(router,bookId!==null?bookRoute(bookId):'/')} style={styles.backButton}><Text style={{color:'#38BDF8',fontSize:16}}>Voltar</Text></TouchableOpacity>
+      <View style={styles.header}><Text style={styles.title}>{reviewId===null?'Avaliação':'Editar resenha'}</Text><Text style={styles.subtitle}>O que você achou desta leitura?</Text></View>
+      {context.status==='loading'&&<ActivityIndicator color="#38BDF8"/>}
+      {context.status==='error'&&<RequestError message={context.message} retry={load}/>}
+      {context.status==='success'&&<>
         <Text style={styles.label}>Sua nota</Text>
         <View style={styles.ratingContainer}>
-          {[1, 2, 3, 4, 5].map((star) => (
-            <TouchableOpacity key={star} onPress={() => setRating(star)}>
-              <Text style={[styles.star, { opacity: star <= rating ? 1 : 0.3 }]}>
-                ⭐
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {[1,2,3,4,5].map(star=><TouchableOpacity key={star} style={styles.starButton} accessibilityRole="button" accessibilityLabel={star+' estrelas'} accessibilityState={{selected:star===rating,disabled:loading}} disabled={loading} onPress={()=>setRating(star)}>
+            <Text style={[styles.star,{color:star<=rating?'#FBBF24':'#94A3B8'}]}>{star<=rating?'★':'☆'}</Text>
+          </TouchableOpacity>)}
         </View>
-
         <View style={styles.inputGroup}>
-          {/* Atualizamos o label para instruir o usuário */}
-          <Text style={styles.label}>Resenha (Mín. 10 caracteres)</Text>
-          <TextInput 
-            style={styles.textArea}
-            placeholder="Escreva sua opinião detalhada sobre o livro..."
-            placeholderTextColor="#64748B"
-            multiline
-            value={content}
-            onChangeText={setContent}
-          />
+          <Text style={styles.label}>Resenha (mín. 10 caracteres)</Text>
+          <TextInput accessibilityLabel="Resenha" style={styles.textArea} placeholder="Escreva sua opinião sobre o livro..." placeholderTextColor="#94A3B8" multiline value={content} onChangeText={setContent} editable={!loading} maxLength={CONTENT_MAX*2}/>
         </View>
-
-        <TouchableOpacity 
-          style={[styles.saveButton, loading && { opacity: 0.7 }]} 
-          onPress={handleSaveReview}
-          disabled={loading}
-        >
-          {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.saveButtonText}>Publicar Review</Text>}
+        <Text style={{color:'#94A3B8',marginBottom:12}}>Sua resenha será salva como privada. {context.data.review?.isPublic?'A edição remove a publicação anterior.':''}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:loading,busy:loading}} style={[styles.saveButton,loading&&{opacity:0.7}]} disabled={loading} onPress={()=>void save()}>
+          {loading?<ActivityIndicator color="#FFF"/>:<Text style={styles.saveButtonText}>{reviewId===null?'Salvar resenha':'Salvar alterações'}</Text>}
         </TouchableOpacity>
-      </View>
-    </ScrollView>
-  );
+      </>}
+    </View>
+  </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }

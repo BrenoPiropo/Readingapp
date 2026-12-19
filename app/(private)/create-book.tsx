@@ -1,4 +1,4 @@
-import { CreateBookScreen } from '../src/screens/CreateBook';
+import { CreateBookScreen } from '@/src/screens/CreateBook';
 
 export default function CreateBookRoute() {
   return <CreateBookScreen />;

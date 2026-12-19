@@ -4,11 +4,24 @@
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "test:fs02": "node --test scripts/test-fs02.cjs",
+    "test:fs06": "node --test scripts/test-fs06.cjs",
+    "test:fs07-fs08": "node --test scripts/test-fs07-fs08.cjs",
+    "test:fs09": "node --test scripts/test-fs09.cjs",
+    "test:fs10-fs11": "node --test scripts/test-fs10-fs11.cjs",
+    "enable:push": "node scripts/enable-push.cjs",
+    "test:fs16-fs18": "node --test scripts/test-fs16-fs18.cjs",
+    "test:fs19-fs21": "node --test scripts/test-fs19-fs21.cjs",
+    "test:fs22-fs26": "node --test scripts/test-fs22-fs26.cjs",
+    "test": "node scripts/run-tests.cjs",
+    "build:android:preview": "eas build --platform android --profile preview",
+    "build:android:production": "eas build --platform android --profile production",
+    "export:android": "expo export --platform android"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -40,7 +53,8 @@
     "react-native-screens": "~4.16.0",
     "react-native-svg": "15.12.1",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.5.1"
+    "react-native-worklets": "0.5.1",
+    "expo-secure-store": "~15.0.8"
   },
   "devDependencies": {
     "@types/react": "~19.1.0",

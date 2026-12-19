@@ -1,544 +1,137 @@
-import React, { useState, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  StatusBar,
-  Animated,
-  RefreshControl,
-  Dimensions,
-  Image,
-} from 'react-native';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import React,{useState,useCallback,useRef} from 'react';
+import { View,Text,Pressable,ScrollView,Image,ActivityIndicator,RefreshControl,Alert,StatusBar,StyleSheet,useWindowDimensions } from 'react-native';
+import { useLocalSearchParams,useRouter,useFocusEffect } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
-import { styles, getCoverGradient, Colors } from './styles';
+import { LatestRequest } from '../../services/latestRequest';
+import { contentError,deletionNotice } from '../../services/contentRules';
+import { ReadingMetrics,displayCivilDate,sessionPages,parsePage } from '../../services/readingRules';
+import { readingProgress } from '../../services/progressPresentation';
+import { HistorySession,HistoryInsight,orderInsights,validateHistoryFilters,insightSessionLabel } from '../../services/historyPresentation';
+import { backOrReplace } from '../../services/navigation';
+import { RequestError } from '../../../components/RequestError';
+import { ProgressRing } from '../../../components/ProgressRing';
+import { HistoryFilterFields } from '../../../components/HistoryFilterFields';
+import { useCursorPage } from '../../services/useCursorPage';
+import { useSession } from '../../auth/SessionProvider';
+import { rememberBook,rememberSessions,canUseOffline } from '../../offline/readingCache';
+import { SyncStatus } from '../../offline/SyncStatus';
+import { palette,TOUCH_TARGET } from '../../theme/tokens';
 
-const { width } = Dimensions.get('window');
-
-// === INTERFACES ===
-interface Session {
-  id: number;
-  startPage: number;
-  endPage: number;
-  readAt: string;
+interface BookDetails {id:number;title:string;author:string;totalPages:number;currentPage:number;readingMetrics:ReadingMetrics;status:string;coverUrl:string|null;sessionCount:number;insightCount:number;review:{id:number;rating:number;content:string;isPublic?:boolean}|null}
+type Tab='review'|'insights'|'sessions';
+function Cover({book}:{book:BookDetails}){
+  const [failed,setFailed]=useState(false);
+  return book.coverUrl&&!failed?<Image source={{uri:book.coverUrl}} style={styles.cover} accessible={false} onError={()=>setFailed(true)}/>
+  :<View style={[styles.cover,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="book-outline" size={48} color={palette.muted}/></View>;
 }
-
-interface Insight {
-  id: number;
-  content: string;
-  createdAt: string;
+function Action({label,onPress,danger=false,disabled=false}:{label:string;onPress:()=>void;danger?:boolean;disabled?:boolean}){
+  return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[styles.action,disabled&&{opacity:0.5},danger&&{borderColor:'#7F1D1D'}]}>
+    <Text style={[styles.actionText,danger&&{color:palette.danger}]}>{label}</Text>
+  </Pressable>;
 }
-
-interface Review {
-  id: number;
-  rating: number;
-  content: string;
-}
-
-interface BookDetails {
-  id: number;
-  title: string;
-  author: string;
-  totalPages: number;
-  status: string;
-  coverUrl: string | null;
-  sessions: Session[];
-  insights: Insight[];
-  review: Review | null;
-}
-
-type TabType = 'review' | 'insights' | 'sessions';
-
-// === COMPONENTE: CAPA DO LIVRO COM FALLBACK ===
-const BookCoverHero = ({ book }: { book: BookDetails }) => {
-  const [hasError, setHasError] = useState(false);
-  const gradient = getCoverGradient(book.title);
-
-  if (book.coverUrl && !hasError) {
-    return (
-      <Image
-        source={{ uri: book.coverUrl }}
-        style={styles.cover3D}
-        onError={() => setHasError(true)}
-        resizeMode="cover"
-      />
-    );
-  }
-
-  return (
-    <View style={[styles.cover3D, { backgroundColor: gradient[1] }]}>
-      <View style={styles.coverSpine} />
-      <Text style={styles.coverEmoji}>{getEmoji(book.title)}</Text>
-    </View>
-  );
-};
-
-const getEmoji = (title: string): string => {
-  const emojis = ['📖', '🧠', '🚀', '⚡', '🔥', '💡', '🌟', '📚', '🎯', '🌊'];
-  let hash = 0;
-  for (let i = 0; i < title.length; i++) {
-    hash = title.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return emojis[Math.abs(hash) % emojis.length];
-};
-
-// === COMPONENTE: RING PROGRESS HERO ===
-const RingProgressHero = ({ percentage }: { percentage: number }) => {
-  const size = 90;
-  const radius = (size - 10) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (Math.min(percentage, 100) / 100) * circumference;
-
-  // Usando View com border para simular o anel (sem react-native-svg)
-  return (
-    <View style={styles.ringHeroContainer}>
-      <View style={[styles.ringHeroOuter, { width: size, height: size, borderRadius: size / 2 }]}>
-        <View style={[styles.ringHeroInner, { 
-          width: size - 10, 
-          height: size - 10, 
-          borderRadius: (size - 10) / 2,
-          borderWidth: 5,
-          borderColor: Colors.trackBg,
-        }]} />
-      </View>
-      <View style={styles.ringHeroText}>
-        <Text style={styles.ringHeroPct}>{Math.round(percentage)}%</Text>
-        <Text style={styles.ringHeroLabel}>Lido</Text>
-      </View>
-    </View>
-  );
-};
-
-// === COMPONENTE: STAR RATING ===
-const StarRating = ({ rating }: { rating: number }) => {
-  const stars = [];
-  for (let i = 1; i <= 5; i++) {
-    stars.push(
-      <Text key={i} style={{ fontSize: 18, color: i <= rating ? '#F59E0B' : '#1E293B' }}>
-        ★
-      </Text>
-    );
-  }
-  return <View style={{ flexDirection: 'row', gap: 2 }}>{stars}</View>;
-};
-
-// === COMPONENTE: SKELETON HERO ===
-const SkeletonHero = () => (
-  <View style={styles.skeletonHero}>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 }}>
-      <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: Colors.trackBg }} />
-      <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: Colors.trackBg }} />
-    </View>
-    <View style={styles.skeletonCover} />
-    <View style={styles.skeletonTitle} />
-    <View style={styles.skeletonAuthor} />
-    <View style={styles.skeletonRing} />
-    <View style={styles.skeletonStats}>
-      {[1, 2, 3].map(i => <View key={i} style={styles.skeletonStat} />)}
-    </View>
-  </View>
-);
-
-// === COMPONENTE: SKELETON CONTENT ===
-const SkeletonContent = () => (
-  <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
-    <View style={{ flexDirection: 'row', gap: 10, marginBottom: 24 }}>
-      {[1, 2, 3].map(i => <View key={i} style={styles.skeletonPill} />)}
-    </View>
-    <View style={{ height: 40, borderRadius: 14, backgroundColor: Colors.trackBg, marginBottom: 20 }} />
-    {[1, 2, 3].map(i => <View key={i} style={styles.skeletonCard} />)}
-  </View>
-);
-
-// === COMPONENTE PRINCIPAL ===
-export function BookDetailsScreen() {
-  const { id } = useLocalSearchParams();
-  const router = useRouter();
-
-  const [book, setBook] = useState<BookDetails | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabType>('review');
-
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(30)).current;
-  const contentFade = useRef(new Animated.Value(0)).current;
-
-  const fetchDetails = async () => {
-    try {
-      const response = await api.get(`/books/${id}`);
-      setBook(response.data);
-
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(contentFade, {
-          toValue: 1,
-          duration: 800,
-          delay: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } catch (error) {
-      console.error(error);
-      Alert.alert('Erro', 'Falha ao carregar dados do livro.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+export function BookDetailsScreen(){
+  const params=useLocalSearchParams(),id=parsePage(params.id),router=useRouter(),{width,fontScale}=useWindowDimensions(),{user}=useSession();
+  const [book,setBook]=useState<BookDetails|null>(null),[loading,setLoading]=useState(true),[refreshing,setRefreshing]=useState(false),[error,setError]=useState<string|null>(null);
+  const [activeTab,setActiveTab]=useState<Tab>(params.tab==='sessions'?'sessions':params.tab==='insights'?'insights':'review');
+  const [date,setDate]=useState(''),[page,setPage]=useState(''),[deletingData,setDeletingData]=useState(false);
+  const gate=useRef(new LatestRequest<BookDetails>()).current,deleting=useRef(false),loadedId=useRef<number|null>(null);
+  const filters=validateHistoryFilters(date,page,book?.totalPages??0);
+  const valid=!!book&&filters.ok;
+  const query=filters.ok?[(filters.date?'date='+encodeURIComponent(filters.date):''),(filters.page?'page='+filters.page:'')].filter(Boolean).join('&'):'';
+  const sessionPage=useCursorPage<HistorySession>('/sessions/book/'+id+'/page'+(query?'?'+query:''),valid&&activeTab==='sessions');
+  const notePage=useCursorPage<HistoryInsight>('/insights/book/'+id+'/page',!!book&&activeTab==='insights');
+  React.useEffect(()=>{if(user&&book){rememberBook(user.id,book);rememberSessions(user.id,book.id,sessionPage.items);}},[user,book,sessionPage.items]);
+  const back=()=>backOrReplace(router);
+  const fetchDetails=useCallback(()=>{
+    if(id===null){setError('Identificador do livro inválido.');setLoading(false);return;}
+    gate.run(async signal=>{try{return (await api.get<BookDetails>('/books/'+id+'/summary',{signal})).data;}catch(e){if(!signal.aborted&&!canUseOffline(e))setBook(null);throw e;}},state=>{
+      if(state.status==='loading'){setError(null);if(loadedId.current!==id){setLoading(true);setBook(null);}else setRefreshing(true);return;}
+      setLoading(false);setRefreshing(false);
+      if(state.status==='error'){setError(state.message);return;}
+      if(state.data.id!==id){setBook(null);setError('O livro retornado não corresponde ao solicitado.');return;}
+      loadedId.current=id;setBook(state.data);
+    });
+  },[id,gate]);
+  useFocusEffect(useCallback(()=>{fetchDetails();return()=>gate.cancel();},[fetchDetails,gate]));
+  const remove=(path:string,kind:'book'|'session'|'review',exit=false)=>{
+    if(deleting.current)return;
+    const {title,message}=deletionNotice(kind);
+    Alert.alert(title,message,[{text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:async()=>{
+      if(deleting.current)return;deleting.current=true;setDeletingData(true);
+      try{await api.delete(path);if(exit)back();else {fetchDetails();sessionPage.refresh();notePage.refresh();}}
+      catch(e){Alert.alert('Erro ao excluir',contentError(e));}
+      finally{deleting.current=false;setDeletingData(false);}
+    }}]);
   };
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchDetails();
-    }, [id])
-  );
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchDetails();
+  const shareReview=(review:{id:number;isPublic?:boolean})=>{
+    const publish=!review.isPublic;
+    Alert.alert(publish?'Publicar resenha?':'Tornar privada?',publish?'Seu nome, livro e resenha ficarao visiveis na comunidade.':'A resenha sera retirada da comunidade.',[{text:'Cancelar'},{text:'Confirmar',onPress:async()=>{try{await api.patch('/reviews/'+review.id+'/visibility',{isPublic:publish});fetchDetails();}catch(e){Alert.alert('Erro',contentError(e));}}}]);
   };
-
-  if (loading) {
-    return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <SkeletonHero />
-          <SkeletonContent />
-        </ScrollView>
-      </View>
-    );
-  }
-
-  if (!book) return null;
-
-  const currentPage =
-    book.sessions?.length > 0
-      ? Math.max(...book.sessions.map((s) => s.endPage))
-      : 0;
-  const pagesRemaining = Math.max(book.totalPages - currentPage, 0);
-  const percentRead =
-    book.totalPages > 0
-      ? Math.round((currentPage / book.totalPages) * 100)
-      : 0;
-
-  const tabs: { key: TabType; label: string }[] = [
-    { key: 'review', label: 'Avaliação' },
-    { key: 'insights', label: 'Insights' },
-    { key: 'sessions', label: 'Sessões' },
-  ];
-
-  return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Colors.accent}
-            colors={[Colors.accent]}
-          />
-        }
-      >
-        {/* ===== HERO SECTION ===== */}
-        <Animated.View
-          style={[
-            styles.hero,
-            { opacity: fadeAnim, transform: [{ translateY }] },
-          ]}
-        >
-          <View style={styles.heroGlow} />
-
-          <View style={styles.navBar}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => router.back()}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.backIcon}>←</Text>
-            </TouchableOpacity>
-            <Text style={styles.navTitle}>Detalhes do Livro</Text>
-            <TouchableOpacity style={styles.menuButton} activeOpacity={0.7}>
-              <Text style={styles.menuIcon}>⋯</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.heroCenter}>
-            {/* CAPA REAL COM FALLBACK */}
-            <BookCoverHero book={book} />
-
-            <Text style={styles.title} numberOfLines={2}>
-              {book.title}
-            </Text>
-            <Text style={styles.author}>{book.author}</Text>
-
-            <RingProgressHero percentage={percentRead} />
-
-            <View style={styles.statsRow}>
-              <View style={styles.statBox}>
-                <Text style={styles.statBoxValue}>{currentPage}</Text>
-                <Text style={styles.statBoxLabel}>Páginas lidas</Text>
-              </View>
-              <View style={styles.statBox}>
-                <Text style={[styles.statBoxValue, { color: Colors.warning }]}>
-                  {pagesRemaining}
-                </Text>
-                <Text style={styles.statBoxLabel}>Faltam</Text>
-              </View>
-              <View style={styles.statBox}>
-                <Text style={styles.statBoxValue}>{book.totalPages}</Text>
-                <Text style={styles.statBoxLabel}>Total</Text>
-              </View>
+  const tabLabels:{key:Tab;label:string}[]=[{key:'review',label:'Resenha'},{key:'insights',label:'Insights'},{key:'sessions',label:'Sessões'}];
+  const compact=width<360||fontScale>=1.3;
+  return <SafeAreaView style={styles.screen} edges={['top','bottom','left','right']}>
+    <StatusBar barStyle="light-content"/>
+    <View style={styles.header}><Action label="Voltar" onPress={back}/><Text accessibilityRole="header" style={styles.headerTitle}>Detalhes</Text>
+      {book&&!error?<Action label="Editar" onPress={()=>router.push({pathname:'/edit-book',params:{id:String(book.id)}})}/>:null}</View>
+    {loading?<View style={styles.center}><ActivityIndicator accessibilityLabel="Carregando livro" size="large" color={palette.accent}/></View>
+      :!book?<View style={styles.center}><RequestError message={error??'Livro não encontrado.'} retry={fetchDetails} back={back}/></View>
+      :(()=>{
+      const m=readingProgress(book.totalPages,book.currentPage,book.readingMetrics),sessions=sessionPage.items,insights=notePage.items;
+      const filtered=filters.ok?sessions:[];
+      const toInsights=(sessionId?:number)=>router.push({pathname:'/book-insights',params:{bookId:String(book.id),...(sessionId!==undefined?{sessionId:String(sessionId)}:{})}});
+      const addInsight=(sessionId?:number)=>router.push({pathname:'/create-insight',params:{bookId:String(book.id),...(sessionId!==undefined?{sessionId:String(sessionId)}:{})}});
+      return <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={fetchDetails} tintColor={palette.accent}/>} contentContainerStyle={styles.body}>
+        <SyncStatus/>{error&&<Text accessibilityRole="alert" style={styles.subtitle}>Dados anteriores. Sem atualizacao: {error}</Text>}<View style={styles.hero}>
+          <Cover key={book.coverUrl??book.id} book={book}/>
+          <Text accessibilityRole="header" style={styles.title}>{book.title}</Text><Text style={styles.subtitle}>{book.author}</Text>
+          <ProgressRing percentage={m.percentage} size={100} strokeWidth={8}/>
+          <Text style={styles.subtitle}>Posição: {m.position} de {m.total} páginas · {m.remaining} até o fim</Text>
+          <View style={styles.metrics}><Text style={styles.metricText}>{m.pagesRead} páginas lidas</Text><Text style={styles.metricText}>{m.uniquePagesRead} únicas</Text><Text style={styles.metricText}>{m.unreadPages} não registradas</Text></View>
+        </View>
+        <View style={[styles.actions,compact&&styles.column]}>
+          <Action label="Nova sessão" onPress={()=>{setActiveTab('sessions');router.push({pathname:'/create-session',params:{bookId:String(book.id),totalPages:String(book.totalPages)}});}}/>
+          <Action label="Novo insight" onPress={()=>{setActiveTab('insights');addInsight();}}/>
+          <Action label={book.review?'Editar resenha':'Avaliar livro'} onPress={()=>{setActiveTab('review');router.push({pathname:'/create-review',params:{bookId:String(book.id)}});}}/>
+        </View>
+        <View style={[styles.actions,compact&&styles.column]}>
+          {tabLabels.map(tab=><Pressable accessibilityRole="tab" accessibilityState={{selected:activeTab===tab.key}} onPress={()=>setActiveTab(tab.key)} key={tab.key} style={[styles.tab,activeTab===tab.key&&styles.tabActive]}>
+            <Text style={{color:activeTab===tab.key?palette.accent:palette.secondary,fontWeight:'700'}}>{tab.label}</Text></Pressable>)}
+        </View>
+        {activeTab==='review'&&(book.review?<View style={styles.card}><Text accessibilityLabel={'Nota '+book.review.rating+' de 5'} style={styles.rating}>{book.review.rating}/5 {'★'.repeat(Math.max(0,Math.min(5,Math.trunc(book.review.rating))))}</Text>
+          <Text style={styles.text}>{book.review.content}</Text><Action label={book.review.isPublic?"Tornar resenha privada":"Publicar resenha"} onPress={()=>shareReview(book.review!)}/><Action label="Excluir resenha" danger disabled={deletingData} onPress={()=>remove('/reviews/'+book.review!.id,'review')}/></View>
+          :<Text style={styles.empty}>Você ainda não avaliou este livro.</Text>)}
+        {activeTab==='insights'&&<>
+          {notePage.error&&<RequestError message={notePage.error} retry={notePage.refresh}/>}
+          {orderInsights(insights).slice(0,3).map(i=><View key={i.id} style={styles.card}><Text style={styles.text}>{i.content}</Text>
+            <Text style={styles.subtitle}>{i.page!=null?'Página '+i.page+' · ':''}{insightSessionLabel(i,sessions)}</Text></View>)}
+          {!book.insightCount?<Text style={styles.empty}>Nenhuma anotação registrada.</Text>:<Action label={'Gerenciar insights ('+book.insightCount+')'} onPress={()=>toInsights()}/>}
+        </>}
+        {activeTab==='sessions'&&<>
+          <HistoryFilterFields date={date} page={page} setDate={setDate} setPage={setPage} error={!filters.ok?filters.error:undefined}/>
+          {sessionPage.error&&<RequestError message={sessionPage.error} retry={sessionPage.refresh}/>}
+          {sessionPage.loading&&<ActivityIndicator color={palette.accent}/>}
+          {filters.ok&&filtered.map(session=><View key={session.id} style={styles.card}>
+            <Text accessibilityRole="header" style={styles.sessionDate}>{displayCivilDate(session.readAt)} · Sessão #{session.id}</Text>
+            <Text style={styles.text}>Pág. {Math.max(1,session.startPage)} a {session.endPage} · +{sessionPages(session.startPage,session.endPage,book.totalPages)} pág.</Text>
+            <View style={[styles.actions,compact&&styles.column]}>
+              <Action label="Anotar" onPress={()=>addInsight(session.id)}/>
+              <Action label='Insights' onPress={()=>toInsights(session.id)}/>
+              <Action label="Excluir sessão" danger disabled={deletingData} onPress={()=>remove('/sessions/'+session.id,'session')}/>
             </View>
-          </View>
-        </Animated.View>
-
-        {/* ===== CONTENT ===== */}
-        <Animated.View style={[styles.content, { opacity: contentFade }]}>
-          {/* Actions Grid */}
-          <View style={styles.actionsGrid}>
-            <TouchableOpacity
-              style={[styles.actionPill, styles.actionPillPrimary]}
-              onPress={() =>
-                router.push({
-                  pathname: '/create-session',
-                  params: { bookId: book.id },
-                } as any)
-              }
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.actionIcon, styles.actionIconPrimary]}>⏱️</Text>
-              <Text style={[styles.actionLabel, styles.actionLabelPrimary]}>
-                Nova Sessão
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionPill}
-              onPress={() => {
-                const currentSessionId =
-                  book.sessions && book.sessions.length > 0
-                    ? book.sessions[book.sessions.length - 1].id
-                    : undefined;
-
-                router.push({
-                  pathname: '/create-insight',
-                  params: {
-                    bookId: book.id,
-                    ...(currentSessionId ? { sessionId: currentSessionId } : {}),
-                  },
-                } as any);
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.actionIcon}>💡</Text>
-              <Text style={styles.actionLabel}>Insight</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionPill}
-              onPress={() =>
-                router.push({
-                  pathname: '/create-review',
-                  params: { bookId: book.id },
-                } as any)
-              }
-              activeOpacity={0.8}
-            >
-              <Text style={styles.actionIcon}>⭐</Text>
-              <Text style={styles.actionLabel}>
-                {book.review ? 'Editar' : 'Avaliar'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Segmented Control */}
-          <View style={styles.segmentedControl}>
-            {tabs.map((tab) => (
-              <TouchableOpacity
-                key={tab.key}
-                style={[
-                  styles.segmentButton,
-                  activeTab === tab.key && styles.segmentButtonActive,
-                ]}
-                onPress={() => setActiveTab(tab.key)}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    activeTab === tab.key && styles.segmentTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* ===== TAB: REVIEW ===== */}
-          {activeTab === 'review' && (
-            <View style={styles.section}>
-              {book.review ? (
-                <View style={styles.reviewCard}>
-                  <View style={styles.reviewHighlight} />
-                  <Text style={styles.reviewQuote}>"</Text>
-                  <StarRating rating={book.review.rating} />
-                  <Text style={styles.reviewComment}>{book.review.content}</Text>
-                </View>
-              ) : (
-                <View style={styles.emptyContainer}>
-                  <Text style={styles.emptyIcon}>⭐</Text>
-                  <Text style={styles.emptyTitle}>
-                    Você ainda não avaliou este livro
-                  </Text>
-                  <Text style={styles.emptySubtitle}>
-                    Toque em "Avaliar" para deixar sua opinião
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
-
-          {/* ===== TAB: INSIGHTS ===== */}
-          {activeTab === 'insights' && (
-            <View style={styles.section}>
-              {book.insights?.length > 0 ? (
-                <>
-                  {[...book.insights]
-                    .reverse()
-                    .slice(0, 3)
-                    .map((insight) => (
-                      <View key={insight.id} style={styles.insightCard}>
-                        <View style={styles.insightIndicator} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.insightContent}>
-                            "{insight.content}"
-                          </Text>
-                          <Text style={styles.insightDate}>
-                            {insight.createdAt
-                              ? new Date(insight.createdAt).toLocaleDateString(
-                                  'pt-BR',
-                                  {
-                                    day: 'numeric',
-                                    month: 'short',
-                                    year: 'numeric',
-                                  }
-                                )
-                              : 'Data desconhecida'}
-                          </Text>
-                        </View>
-                      </View>
-                    ))}
-
-                  {book.insights.length > 3 && (
-                    <TouchableOpacity
-                      style={styles.seeAllButton}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/book-insights',
-                          params: { bookId: book.id },
-                        } as any)
-                      }
-                    >
-                      <Text style={styles.seeAllText}>
-                        Ver todos os {book.insights.length} insights →
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </>
-              ) : (
-                <View style={styles.emptyContainer}>
-                  <Text style={styles.emptyIcon}>💡</Text>
-                  <Text style={styles.emptyTitle}>
-                    Nenhum insight anotado ainda
-                  </Text>
-                  <Text style={styles.emptySubtitle}>
-                    Toque em "Insight" para registrar uma ideia
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
-
-          {/* ===== TAB: SESSIONS ===== */}
-          {activeTab === 'sessions' && (
-            <View style={styles.section}>
-              {book.sessions?.length > 0 ? (
-                <View style={styles.timeline}>
-                  <View style={styles.timelineLine} />
-                  <View
-                    style={[
-                      styles.timelineLineFill,
-                      {
-                        height:
-                          book.sessions.length > 1
-                            ? (book.sessions.length - 1) * 78 + 16
-                            : 0,
-                      },
-                    ]}
-                  />
-
-                  {[...book.sessions].reverse().map((session) => (
-                    <View key={session.id} style={styles.timelineItem}>
-                      <View style={styles.timelineDot} />
-                      <View style={styles.timelineCard}>
-                        <View>
-                          <Text style={styles.timelineDate}>
-                            {new Date(session.readAt).toLocaleDateString(
-                              'pt-BR',
-                              {
-                                day: 'numeric',
-                                month: 'long',
-                                year: 'numeric',
-                              }
-                            )}
-                          </Text>
-                          <Text style={styles.timelinePages}>
-                            Pág. {session.startPage} até {session.endPage}
-                          </Text>
-                        </View>
-                        <View style={styles.timelineBadge}>
-                          <Text style={styles.timelineBadgeText}>
-                            +{session.endPage - session.startPage} pág.
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                <View style={styles.emptyContainer}>
-                  <Text style={styles.emptyIcon}>⏱️</Text>
-                  <Text style={styles.emptyTitle}>
-                    Nenhuma sessão registrada
-                  </Text>
-                  <Text style={styles.emptySubtitle}>
-                    Toque em "Nova Sessão" para começar
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
-
-          <View style={{ height: 40 }} />
-        </Animated.View>
-      </ScrollView>
-    </View>
-  );
+          </View>)}
+          {filters.ok&&sessionPage.cursor&&<Action label="Carregar mais sessoes" onPress={sessionPage.more} disabled={sessionPage.loading}/>}
+          {filters.ok&&!filtered.length&&!sessionPage.loading&&<Text style={styles.empty}>{book.sessionCount?'Nenhuma sessão corresponde aos filtros.':'Nenhuma sessão registrada.'}</Text>}
+        </>}
+        <Action label="Excluir livro" danger disabled={deletingData} onPress={()=>remove('/books/'+book.id,'book',true)}/>
+      </ScrollView>;
+    })()}
+  </SafeAreaView>;
 }
+const styles=StyleSheet.create({
+  screen:{flex:1,backgroundColor:palette.background},header:{paddingHorizontal:16,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:8},headerTitle:{color:palette.text,fontWeight:'700',fontSize:17,flex:1,textAlign:'center'},center:{flex:1,justifyContent:'center',alignItems:'center'},
+  body:{padding:16,paddingBottom:24,gap:14},hero:{backgroundColor:palette.surface,padding:18,borderRadius:20,borderWidth:1,borderColor:palette.border,alignItems:'center',gap:12},cover:{width:104,height:146,borderRadius:10,backgroundColor:palette.surfaceRaised},title:{color:palette.text,fontSize:24,fontWeight:'800',textAlign:'center'},subtitle:{color:palette.muted,fontSize:14,textAlign:'center'},metrics:{flexDirection:'row',flexWrap:'wrap',gap:8,justifyContent:'center'},metricText:{color:palette.secondary,fontSize:13,backgroundColor:palette.background,borderRadius:8,padding:8},
+  actions:{flexDirection:'row',flexWrap:'wrap',gap:8},column:{flexDirection:'column'},action:{minHeight:TOUCH_TARGET,justifyContent:'center',alignItems:'center',paddingVertical:10,paddingHorizontal:12,borderRadius:12,borderColor:palette.border,borderWidth:1,backgroundColor:palette.surface,flexGrow:1},actionText:{color:palette.accent,fontSize:14,fontWeight:'600',textAlign:'center'},tab:{minHeight:TOUCH_TARGET,flexGrow:1,alignItems:'center',justifyContent:'center',padding:10,backgroundColor:palette.surface,borderRadius:10,borderWidth:1,borderColor:palette.border},tabActive:{borderColor:palette.accent,backgroundColor:'#123047'},
+  card:{backgroundColor:palette.surface,padding:16,borderRadius:14,borderWidth:1,borderColor:palette.border,gap:12},text:{color:palette.text,fontSize:15,lineHeight:23},rating:{color:palette.warning,fontSize:19,fontWeight:'700'},sessionDate:{fontSize:16,fontWeight:'700',color:palette.text},empty:{color:palette.muted,textAlign:'center',paddingVertical:16}
+});

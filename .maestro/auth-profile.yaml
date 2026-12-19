@@ -1,0 +1,24 @@
+appId: com.brenopiropo.readingapp
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Entre na sua conta"
+- tapOn: "E-mail"
+- inputText: ${EMAIL}
+- tapOn: "Senha"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Entrar"
+- extendedWaitUntil:
+    visible: "Sua estante"
+    timeout: 30000
+- tapOn: "Perfil da conta"
+- assertVisible: "Seu perfil"
+- tapOn: "Meu progresso e XP"
+- assertVisible: "Meu progresso e XP"
+- tapOn: "Voltar"
+- tapOn: "Sair da conta"
+- tapOn: "Sair"
+- extendedWaitUntil:
+    visible: "Entre na sua conta"
+    timeout: 30000
