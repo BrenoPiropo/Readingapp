@@ -4,7 +4,6 @@
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
@@ -19,7 +18,10 @@
     "test:fs16-fs18": "node --test scripts/test-fs16-fs18.cjs",
     "test:fs19-fs21": "node --test scripts/test-fs19-fs21.cjs",
     "test:fs22-fs26": "node --test scripts/test-fs22-fs26.cjs",
-    "test": "node --test scripts"
+    "test": "node scripts/run-tests.cjs",
+    "build:android:preview": "eas build --platform android --profile preview",
+    "build:android:production": "eas build --platform android --profile production",
+    "export:android": "expo export --platform android"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

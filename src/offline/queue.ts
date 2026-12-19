@@ -16,6 +16,7 @@ export class OfflineQueue{
  }
  private write(items:Command[]){return this.storage.setItem(this.scope,JSON.stringify(items));}
  list(){return this.run(()=>this.read());}
+ clear(){return this.run(()=>this.write([]));}
  enqueue(command:Command){return this.run(async()=>{const items=mergeCommands(await this.read(),command);await this.write(items);return items;});}
  discard(key:string){return this.run(async()=>{const items=(await this.read()).filter(i=>i.key!==key);await this.write(items);return items;});}
  retry(key:string){return this.run(async()=>{const items=(await this.read()).map(i=>i.key===key?{...i,blocked:undefined}:i);await this.write(items);return items;});}

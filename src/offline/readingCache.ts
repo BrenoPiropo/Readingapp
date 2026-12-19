@@ -7,3 +7,5 @@ export function rememberSessions(userId:number,bookId:number,rows:readonly Histo
 export function knownBook(userId:number,bookId:number){return books.get(key(userId,bookId));}
 export function knownSession(userId:number,bookId:number,sessionId:number){return sessions.get(key(userId,bookId)+':'+sessionId);}
 export function canUseOffline(error:unknown){const status=(error as {response?:{status?:number}})?.response?.status;return !status||status>=500||status===408||status===429;}
+
+export function forgetAccount(userId:number){const prefix=userId+':';for(const k of books.keys())if(k.startsWith(prefix))books.delete(k);for(const k of sessions.keys())if(k.startsWith(prefix))sessions.delete(k);}

@@ -35,3 +35,5 @@ test('memory metadata separated by account and book; deny fallback on authorizat
  assert.equal(knownBook(11,5),undefined);assert.equal(knownSession(10,6,7),undefined);assert.equal(knownSession(10,5,7).id,7);
  assert.equal(canUseOffline({response:{status:404}}),false);assert.equal(canUseOffline({response:{status:401}}),false);assert.equal(canUseOffline(new Error()),true);
 });
+
+test('confirmed account deletion clears only its own outbox',async()=>{const store=db(),a=new OfflineQueue(store,'a'),b=new OfflineQueue(store,'b');await a.enqueue(cmd());await b.enqueue(cmd());await a.clear();assert.deepEqual(await a.list(),[]);assert.equal((await b.list()).length,1);});

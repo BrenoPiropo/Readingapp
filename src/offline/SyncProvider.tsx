@@ -3,11 +3,12 @@ import {AppState} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useSession,getCurrentUser} from '../auth/SessionProvider';
 import {apiBaseUrl,getAccessToken,publicApi} from '../services/api';
+import {forgetAccount} from './readingCache';
 import {OfflineQueue,Command} from './queue';
 const queues=new Map<string,OfflineQueue>();
 const keyFor=(id:number)=>'readingapp:outbox:v1:'+encodeURIComponent(apiBaseUrl)+':'+id;
 function queueFor(id:number){const key=keyFor(id);let q=queues.get(key);if(!q){q=new OfflineQueue(AsyncStorage,key);queues.set(key,q);}return q;}
-interface SyncState {items:Command[];busy:boolean;error:boolean;enqueue:(item:Command)=>Promise<void>;flush:()=>Promise<void>;discard:(key:string)=>Promise<void>;retry:(key:string)=>Promise<void>}
+interface SyncState {items:Command[];busy:boolean;error:boolean;enqueue:(item:Command)=>Promise<void>;flush:()=>Promise<void>;discard:(key:string)=>Promise<void>;retry:(key:string)=>Promise<void>;purge:()=>Promise<void>}
 const SyncContext=createContext<SyncState|null>(null);
 export function SyncProvider({children}:PropsWithChildren){
  const {user}=useSession(),id=user?.id;
@@ -35,6 +36,7 @@ export function SyncProvider({children}:PropsWithChildren){
  const enqueue=async(item:Command)=>{if(!q||getCurrentUser()?.id!==id)throw new Error('Conta indisponivel');const next=await q.enqueue(item);if(getCurrentUser()?.id===id)setItems(next);void flush();};
  const discard=async(key:string)=>{if(q&&getCurrentUser()?.id===id)setItems(await q.discard(key));};
  const retry=async(key:string)=>{if(q&&getCurrentUser()?.id===id){setItems(await q.retry(key));void flush();}};
- return <SyncContext.Provider value={{items,busy,error,enqueue,flush,discard,retry}}>{children}</SyncContext.Provider>;
+ const purge=async()=>{if(q&&id!==undefined){forgetAccount(id);await q.clear();setItems([]);}};
+ return <SyncContext.Provider value={{items,busy,error,enqueue,flush,discard,retry,purge}}>{children}</SyncContext.Provider>;
 }
 export function useSync(){const value=useContext(SyncContext);if(!value)throw new Error('SyncProvider ausente');return value;}

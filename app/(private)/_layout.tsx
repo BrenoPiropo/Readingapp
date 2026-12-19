@@ -15,5 +15,6 @@ export default function PrivateLayout(){
   <Stack.Screen name="sync"/>
     <Stack.Screen name="feed"/>
     <Stack.Screen name="xp"/>
+    <Stack.Screen name="account-data"/>
   </Stack></SyncProvider>;
 }
