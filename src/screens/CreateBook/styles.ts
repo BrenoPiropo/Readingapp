@@ -1,4 +1,4 @@
-import { StyleSheet, Platform, StatusBar } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 const Colors = {
   background: '#0B0F1A',
@@ -7,8 +7,8 @@ const Colors = {
   accent: '#38BDF8',
   accentDark: '#0EA5E9',
   textPrimary: '#F8FAFC',
-  textSecondary: '#64748B',
-  textMuted: '#475569',
+  textSecondary: '#CBD5E1',
+  textMuted: '#94A3B8',
   border: '#1E293B',
   borderLight: 'rgba(30, 41, 59, 0.6)',
   trackBg: '#0F172A',
@@ -45,15 +45,15 @@ export const styles = StyleSheet.create({
   // === HEADER ===
   header: {
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 40) + 10,
+    paddingTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 20,
   },
   backButton: {
-    width: 40,
-    height: 40,
+    minWidth: 48,
+    minHeight: 48,
     borderRadius: 14,
     backgroundColor: 'rgba(22, 27, 43, 0.8)',
     borderWidth: 1,
@@ -67,6 +67,7 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
   },
   headerTitle: {
+    flex:1, marginLeft:12,
     fontSize: 16,
     fontWeight: '700',
     color: Colors.textPrimary,
@@ -98,6 +99,7 @@ export const styles = StyleSheet.create({
     marginRight: 10,
   },
   searchInput: {
+    minHeight:48,
     flex: 1,
     color: Colors.textPrimary,
     fontSize: 15,
@@ -254,6 +256,7 @@ export const styles = StyleSheet.create({
     marginBottom: 16,
   },
   confirmButton: {
+    minHeight:48, justifyContent:"center",
     backgroundColor: Colors.accent,
     borderRadius: 14,
     paddingVertical: 12,

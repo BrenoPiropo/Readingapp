@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSession } from '@/src/auth/SessionProvider';
 import { authError, validNewPassword, passwordByteLength } from '@/src/auth/contract';
@@ -29,7 +30,7 @@ export default function SignIn() {
     catch (e) { setError(authError(e)); }
     finally { submitting.current = false; setBusy(false); setPassword(''); }
   }
-  return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <SafeAreaView style={styles.container}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       <Text style={styles.brand}>ReadingApp</Text>
       <Text style={styles.title}>{register ? 'Crie sua conta' : 'Entre na sua conta'}</Text>
@@ -39,14 +40,14 @@ export default function SignIn() {
       <Text style={styles.label}>Senha</Text>
       <TextInput accessibilityLabel="Senha" secureTextEntry autoCapitalize="none" autoComplete={register ? 'new-password' : 'current-password'} value={password} onChangeText={setPassword} style={styles.input} editable={!busy} />
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => void submit()} style={[styles.button, busy && { opacity: 0.6 }]}>
+      <Pressable accessibilityRole="button" accessibilityState={{disabled:busy,busy}} disabled={busy} onPress={() => void submit()} style={[styles.button, busy && { opacity: 0.6 }]}>
         {busy ? <ActivityIndicator color="#0B0F1A" /> : <Text style={styles.buttonText}>{register ? 'Criar conta' : 'Entrar'}</Text>}
       </Pressable>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setRegister(!register); setError(''); setPassword(''); }}>
         <Text style={styles.switchText}>{register ? 'Já tenho conta' : 'Ainda não tenho conta — cadastrar'}</Text>
       </Pressable>
     </ScrollView>
-  </KeyboardAvoidingView>;
+  </KeyboardAvoidingView></SafeAreaView>;
 }
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0F1A' },
@@ -58,5 +59,5 @@ const styles = StyleSheet.create({
   error: { color: '#FCA5A5' },
   button: { marginTop: 12, backgroundColor: '#38BDF8', borderRadius: 10, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: '#0B0F1A', fontWeight: '700', fontSize: 16 },
-  switchText: { color: '#38BDF8', textAlign: 'center', paddingVertical: 15 },
+  switchText: { color: '#38BDF8', textAlign: 'center', minHeight:48,paddingVertical: 15 },
 });

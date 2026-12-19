@@ -35,12 +35,20 @@ export async function loadStreak(): Promise<StreakData> {
   return calculateStreak(data.readDates);
 }
 
-export function getWeekStreakStatus(data: StreakData) {
-  const today = getToday();
+export function getWeekStreakStatus(data: StreakData, today = getToday()) {
   const labels = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   return Array.from({ length: 7 }, (_, i) => {
     const ms = Date.parse(today) - (6 - i) * DAY;
     const date = isoDay(ms);
     return { date, label: labels[new Date(ms).getUTCDay()], read: data.readDates.includes(date), isToday: date === today };
   });
+}
+
+export function streakMilestone(data: StreakData): string {
+  const current=data.currentStreak;
+  if(current===0)return data.longestStreak>0 ? 'Retome hoje sua sequência. Seu recorde é de '+data.longestStreak+' dias.' : 'Registre sua primeira leitura para começar uma sequência.';
+  const previous=calculateStreak(data.readDates.slice(0,-current),data.lastReadDate ?? getToday()).longestStreak;
+  if(current>previous)return 'Novo recorde: '+current+' '+(current===1?'dia':'dias')+' de leitura!';
+  if(current===previous)return 'Você igualou seu recorde de '+current+' dias. Leia mais um dia para superar.';
+  const remaining=previous+1-current;return 'Faltam '+remaining+' '+(remaining===1?'dia':'dias')+' para superar seu recorde de '+previous+' dias.';
 }

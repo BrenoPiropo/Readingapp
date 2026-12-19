@@ -3,12 +3,14 @@ import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, Keyb
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import api from '../../services/api';
 import { styles } from './styles';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { backOrReplace,bookRoute } from '../../services/navigation';
 import { LatestRequest, RequestState } from '../../services/latestRequest';
 import { validateInsight, contentError, CONTENT_MAX } from '../../services/contentRules';
 import { parsePage } from '../../services/readingRules';
 import { RequestError } from '../../../components/RequestError';
 
-interface BookContext { id:number; totalPages:number; sessions:{id:number}[]; }
+interface BookContext { id:number; totalPages:number; sessions:{id:number;readAt:string;startPage:number;endPage:number}[]; }
 export function CreateInsightScreen(){
   const params=useLocalSearchParams();
   const router=useRouter();
@@ -37,35 +39,36 @@ export function CreateInsightScreen(){
     busy.current=true;setLoading(true);
     try{
       await api.post('/insights',{bookId,...fields,...(sessionId!==null?{sessionId}:{})});
-      router.back();
+      backOrReplace(router,bookId!==null?bookRoute(bookId):'/');
     }catch(error){Alert.alert('Erro ao salvar',contentError(error));}
     finally{busy.current=false;setLoading(false);}
   };
 
-  return <View style={styles.container}>
+  return <SafeAreaView style={styles.container}>
     <StatusBar barStyle="light-content" backgroundColor="#0B0F1A"/>
     <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{flex:1}}>
       <ScrollView contentContainerStyle={{flexGrow:1}} keyboardShouldPersistTaps="handled">
         <View style={styles.content}>
-          <TouchableOpacity disabled={loading} onPress={()=>router.back()} style={{marginBottom:20}}><Text style={{color:'#38BDF8',fontSize:16,fontWeight:'600'}}>Voltar</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:loading}} disabled={loading} onPress={()=>backOrReplace(router,bookId!==null?bookRoute(bookId):'/')} style={styles.backButton}><Text style={{color:'#38BDF8',fontSize:16,fontWeight:'600'}}>Voltar</Text></TouchableOpacity>
           <View style={styles.header}><Text style={styles.title}>Novo Insight</Text><Text style={styles.subtitle}>{sessionId===null?'Anotação independente do livro.':'Anotação vinculada à sessão; será preservada se ela for excluída.'}</Text></View>
           {context.status==='loading'&&<ActivityIndicator color="#38BDF8"/>}
           {context.status==='error'&&<RequestError message={context.message} retry={load}/>}
           {context.status==='success'&&<>
+            {sessionId!==null&&<Text style={styles.subtitle}>{context.data.sessions?.some(s=>s.id===sessionId)?'Sessão #'+sessionId+' — '+context.data.sessions.find(s=>s.id===sessionId)?.readAt:'Sessão indisponível. Volte ao livro.'}</Text>}
             <View style={{marginBottom:16}}>
               <Text style={styles.label}>Página de referência (opcional, 1–{context.data.totalPages})</Text>
-              <TextInput accessibilityLabel="Página de referência" style={[styles.textArea,{height:60}]} placeholder="Ex: 42" placeholderTextColor="#64748B" keyboardType="numeric" value={page} onChangeText={setPage} editable={!loading}/>
+              <TextInput accessibilityLabel="Página de referência" style={[styles.textArea,{minHeight:60}]} placeholder="Ex: 42" placeholderTextColor="#94A3B8" keyboardType="numeric" value={page} onChangeText={setPage} editable={!loading}/>
             </View>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Sua anotação (mín. 3 caracteres)</Text>
               <TextInput accessibilityLabel="Sua anotação" style={styles.textArea} placeholder="O que você aprendeu?" placeholderTextColor="#64748B" multiline numberOfLines={8} value={content} onChangeText={setContent} textAlignVertical="top" maxLength={CONTENT_MAX*2} editable={!loading}/>
             </View>
-            <TouchableOpacity accessibilityRole="button" style={[styles.saveButton,loading&&{opacity:0.7}]} disabled={loading} onPress={()=>void handleSaveInsight()}>
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:loading,busy:loading}} style={[styles.saveButton,loading&&{opacity:0.7}]} disabled={loading||(sessionId!==null&&!context.data.sessions?.some(s=>s.id===sessionId))} onPress={()=>void handleSaveInsight()}>
               {loading?<ActivityIndicator color="#FFF"/>:<Text style={styles.saveButtonText}>Salvar Insight</Text>}
             </TouchableOpacity>
           </>}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
-  </View>;
+  </SafeAreaView>;
 }

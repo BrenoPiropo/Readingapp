@@ -1,76 +1,16 @@
-import { StyleSheet, Platform, StatusBar } from 'react-native';
-
-export const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 10,
-  },
-  backButton: {
-    marginBottom: 20,
-  },
-  header: {
-    marginBottom: 32,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#1C1C1E',
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#8E8E93',
-    marginTop: 8,
-  },
-  form: {
-    gap: 20,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  inputGroup: {
-    flex: 1,
-    marginHorizontal: 4,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#3A3A3C',
-    marginBottom: 8,
-    textTransform: 'uppercase',
-  },
-  input: {
-    backgroundColor: '#F2F2F7',
-    borderRadius: 12,
-    padding: 16,
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1C1C1E',
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-    textAlign: 'center',
-  },
-  saveButton: {
-    backgroundColor: '#34C759',
-    borderRadius: 16,
-    padding: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 30,
-    shadowColor: '#34C759',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  saveButtonText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '700',
-  },
+import { StyleSheet } from 'react-native';
+import {palette,TOUCH_TARGET} from '../../theme/tokens';
+export const styles=StyleSheet.create({
+ container:{flex:1,backgroundColor:palette.background},
+ content:{flex:1,padding:24,gap:12},
+ backButton:{minHeight:TOUCH_TARGET,justifyContent:'center',alignSelf:'flex-start',paddingHorizontal:8},
+ header:{marginBottom:20,gap:8},title:{fontSize:28,fontWeight:'800',color:palette.text},
+ subtitle:{fontSize:16,color:palette.secondary},form:{gap:20},row:{gap:16},
+ inputGroup:{marginBottom:12},label:{fontSize:15,fontWeight:'700',color:palette.secondary,marginBottom:8},
+ input:{backgroundColor:palette.surface,borderRadius:12,padding:16,minHeight:TOUCH_TARGET,fontSize:18,color:palette.text,borderWidth:1,borderColor:palette.border},
+ textArea:{backgroundColor:palette.surface,borderRadius:12,padding:16,minHeight:160,fontSize:16,color:palette.text,borderWidth:1,borderColor:palette.border,textAlignVertical:'top'},
+ ratingContainer:{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:16},
+ starButton:{minHeight:TOUCH_TARGET,minWidth:TOUCH_TARGET,alignItems:'center',justifyContent:'center'},
+ star:{fontSize:32},saveButton:{backgroundColor:palette.accent,borderRadius:12,padding:16,minHeight:TOUCH_TARGET,alignItems:'center',justifyContent:'center',marginTop:12},
+ saveButtonText:{color:palette.accentText,fontSize:18,fontWeight:'700',textAlign:'center'}
 });

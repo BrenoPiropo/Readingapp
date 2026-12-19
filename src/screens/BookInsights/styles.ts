@@ -12,10 +12,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: {
-    flexDirection: 'row',
+    flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 50,
+    paddingTop: 12,
     paddingBottom: 20,
     paddingHorizontal: 20,
     borderBottomWidth: 1,
@@ -37,7 +37,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   insightCard: {
-    flexDirection: 'row',
+    flexDirection: 'row', flexWrap: 'wrap',
     backgroundColor: '#1E293B',
     borderRadius: 12,
     padding: 16,
@@ -57,12 +57,12 @@ export const styles = StyleSheet.create({
     marginBottom: 8,
   },
   insightFooter: {
-    flexDirection: 'row',
+    flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   insightDate: {
-    color: '#64748B',
+    color: '#CBD5E1',
     fontSize: 12,
   },
   insightPage: {
@@ -75,7 +75,7 @@ export const styles = StyleSheet.create({
     borderRadius: 8,
   },
   emptyText: {
-    color: '#64748B',
+    color: '#CBD5E1',
     fontSize: 14,
     textAlign: 'center',
     marginTop: 40,
@@ -97,7 +97,7 @@ export const styles = StyleSheet.create({
     padding: 20,
   },
   modalHeader: {
-    flexDirection: 'row',
+    flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 16,
@@ -106,6 +106,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   modalTitle: {
+    flex:1,
     color: '#F8FAFC',
     fontSize: 18,
     fontWeight: '700',
@@ -137,7 +138,7 @@ export const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   modalFooter: {
-    flexDirection: 'row',
+    flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 20,
@@ -149,7 +150,7 @@ export const styles = StyleSheet.create({
   
   /* ================= BOTÕES DE AÇÃO DO MODAL ================= */
   actionButtonsContainer: {
-    flexDirection: 'row',
+    flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: 12,
     borderTopWidth: 1,
@@ -160,7 +161,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
-    minWidth: 90,
+    minWidth: 90, minHeight:48,justifyContent:"center",
     alignItems: 'center',
   },
   editBtn: {
@@ -174,14 +175,14 @@ export const styles = StyleSheet.create({
     backgroundColor: 'rgba(239, 68, 68, 0.1)',
   },
   deleteBtnText: {
-    color: '#EF4444',
+    color: '#FCA5A5',
     fontWeight: '600',
   },
   saveBtn: {
     backgroundColor: '#38BDF8',
   },
   saveBtnText: {
-    color: '#FFF',
+    color: '#0B0F1A',
     fontWeight: '600',
   },
   cancelBtn: {

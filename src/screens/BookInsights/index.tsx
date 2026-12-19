@@ -1,20 +1,29 @@
-import React, { useState,useCallback,useRef } from 'react';
-import { View,Text,TouchableOpacity,FlatList,ActivityIndicator,Alert,StatusBar,Modal,ScrollView,TextInput } from 'react-native';
+import React, { useState,useCallback,useRef,useEffect } from 'react';
+import { View,Text,TouchableOpacity,FlatList,ActivityIndicator,Alert,StatusBar,Modal,ScrollView,TextInput,KeyboardAvoidingView,Platform,Pressable } from 'react-native';
 import { useLocalSearchParams,useRouter,useFocusEffect } from 'expo-router';
 import api from '../../services/api';
 import { styles } from './styles';
 import { LatestRequest,RequestState } from '../../services/latestRequest';
 import { validateInsight,contentError,CONTENT_MAX,deletionNotice } from '../../services/contentRules';
 import { parsePage } from '../../services/readingRules';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { HistoryFilterFields } from '../../../components/HistoryFilterFields';
+import { HistoryInsight,HistorySession,InsightOrder,SessionFilter,filterInsights,validateHistoryFilters,insightSessionLabel } from '../../services/historyPresentation';
+import { backOrReplace,bookRoute } from '../../services/navigation';
+import { palette,TOUCH_TARGET } from '../../theme/tokens';
 import { RequestError } from '../../../components/RequestError';
 
-interface Insight {id:number;content:string;createdAt:string;page?:number|null;sessionId?:number|null;isPublic?:boolean}
-interface BookContext {id:number;totalPages:number;insights:Insight[]}
+type Insight=HistoryInsight;
+interface BookContext {id:number;totalPages:number;insights:Insight[];sessions:HistorySession[]}
 
 export function BookInsightsScreen(){
-  const {bookId:rawId}=useLocalSearchParams();
+  const {bookId:rawId,sessionId:rawSession}=useLocalSearchParams();
   const bookId=parsePage(rawId);
   const router=useRouter();
+  const back=()=>backOrReplace(router,bookId===null?'/':bookRoute(bookId));
+  const [sessionFilter,setSessionFilter]=useState<SessionFilter>(parsePage(rawSession)??'all');
+  useEffect(()=>setSessionFilter(parsePage(rawSession)??'all'),[rawSession]);
+  const [date,setDate]=useState(''),[page,setPage]=useState(''),[order,setOrder]=useState<InsightOrder>('recent');
   const [state,setState]=useState<RequestState<BookContext>>({status:'loading'});
   const [selectedInsight,setSelectedInsight]=useState<Insight|null>(null);
   const [isEditing,setIsEditing]=useState(false);
@@ -24,9 +33,9 @@ export function BookInsightsScreen(){
   const busy=useRef(false);
   const gate=useRef(new LatestRequest<BookContext>()).current;
   const fetchInsights=useCallback(()=>{
-    if(bookId===null){setState({status:'error',message:'Livro inválido.'});return;}
+    if(bookId===null||(rawSession!==undefined&&parsePage(rawSession)===null)){setState({status:'error',message:'Livro inválido.'});return;}
     gate.run(async signal=>(await api.get<BookContext>('/books/'+bookId,{signal})).data,setState);
-  },[bookId,gate]);
+  },[bookId,rawSession,gate]);
   useFocusEffect(useCallback(()=>{fetchInsights();return()=>gate.cancel();},[fetchInsights,gate]));
 
   const open=(insight:Insight)=>{
@@ -64,53 +73,71 @@ export function BookInsightsScreen(){
     Alert.alert(title,message,[{text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>void run(()=>api.delete('/insights/'+id))}]);
   };
 
-  return <View style={styles.container}>
+  const filters=state.status==='success'?validateHistoryFilters(date,page,state.data.totalPages):null;
+  const sessions=state.status==='success'?state.data.sessions??[]:[];
+  const visible=state.status==='success'&&filters?.ok?filterInsights(state.data.insights??[],sessions,{session:sessionFilter,date:filters.date,page:filters.page,order}):[];
+  const chip=(label:string,selected:boolean,onPress:()=>void)=><Pressable accessibilityRole="button" accessibilityState={{selected}} onPress={onPress} style={{minHeight:TOUCH_TARGET,justifyContent:'center',padding:10,borderWidth:1,borderColor:selected?palette.accent:palette.border,borderRadius:10}}><Text style={{color:selected?palette.accent:palette.secondary,fontWeight:'600'}}>{label}</Text></Pressable>;
+  return <SafeAreaView style={styles.container} edges={['top','bottom','left','right']}>
     <StatusBar barStyle="light-content" backgroundColor="#0B0F1A"/>
     <View style={styles.header}>
-      <TouchableOpacity onPress={()=>router.back()} style={{padding:8}}><Text style={styles.backText}>Voltar</Text></TouchableOpacity>
-      <Text style={styles.headerTitle}>Todos os Insights</Text><View style={{width:40}}/>
+      <TouchableOpacity accessibilityRole="button" onPress={back} style={{padding:12,minHeight:TOUCH_TARGET,justifyContent:"center"}}><Text style={styles.backText}>Voltar</Text></TouchableOpacity>
+      <Text accessibilityRole="header" style={[styles.headerTitle,{flex:1,textAlign:"center"}]}>Insights</Text>
     </View>
     {state.status==='loading'&&<View style={styles.loadingCenter}><ActivityIndicator size="large" color="#38BDF8"/></View>}
     {state.status==='error'&&<RequestError message={state.message} retry={fetchInsights}/>}
-    {state.status==='success'&&<FlatList data={[...(state.data.insights??[])].reverse()} keyExtractor={item=>String(item.id)} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}
-      ListEmptyComponent={<Text style={styles.emptyText}>Você não tem nenhum insight registrado.</Text>}
-      renderItem={({item})=><TouchableOpacity accessibilityRole="button" accessibilityLabel="Abrir anotação para editar ou excluir" style={styles.insightCard} activeOpacity={0.7} onPress={()=>open(item)}>
+    {state.status==='success'&&<FlatList keyboardShouldPersistTaps="handled" data={visible} keyExtractor={item=>String(item.id)} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}
+      ListHeaderComponent={<View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>
+          {chip('Todas',sessionFilter==='all',()=>setSessionFilter('all'))}
+          {chip('Independentes',sessionFilter==='unlinked',()=>setSessionFilter('unlinked'))}
+          {typeof sessionFilter==='number'&&chip('Sessão #'+sessionFilter,true,()=>setSessionFilter('all'))}
+        </View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>
+          {chip('Mais recentes',order==='recent',()=>setOrder('recent'))}
+          {chip('Por página',order==='page',()=>setOrder('page'))}
+        </View>
+        <HistoryFilterFields date={date} page={page} setDate={setDate} setPage={setPage} dateLabel="Data da sessão ou da anotação (UTC)" error={filters&&!filters.ok?filters.error:undefined}/>
+      </View>}
+      ListEmptyComponent={filters?.ok?<Text style={styles.emptyText}>{state.data.insights?.length?'Nenhum insight corresponde aos filtros.':'Você não tem nenhum insight registrado.'}</Text>:null}
+      renderItem={({item})=><TouchableOpacity accessibilityRole="button" accessibilityLabel={"Abrir anotação: "+item.content+"; "+insightSessionLabel(item,sessions)} style={styles.insightCard} activeOpacity={0.7} onPress={()=>open(item)}>
         <View style={styles.insightIndicator}/><View style={{flex:1}}>
           <Text style={styles.insightContent} numberOfLines={3}>{item.content}</Text>
-          <View style={styles.insightFooter}><Text style={styles.insightDate}>{item.createdAt?new Date(item.createdAt).toLocaleDateString('pt-BR'):''}</Text>
+          <View style={styles.insightFooter}><Text style={styles.insightDate}>{item.createdAt?new Date(item.createdAt).toLocaleDateString('pt-BR',{timeZone:'UTC'}):''}</Text>
             {item.page!=null&&<Text style={styles.insightPage}>Pág. {item.page}</Text>}
           </View>
-          <Text style={{color:'#7DD3FC',marginTop:6}}>Editar ou excluir</Text>
+          <Text style={{color:palette.muted,marginTop:6}}>{insightSessionLabel(item,sessions)}</Text>
+          <Text style={{color:palette.accent,marginTop:6}}>Editar ou excluir</Text>
         </View>
       </TouchableOpacity>}/>}
     <Modal animationType="fade" transparent visible={selectedInsight!==null} onRequestClose={handleClose}>
-      <View style={styles.modalOverlay}><View style={styles.modalContent}>
+      <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{flex:1}}><SafeAreaView style={styles.modalOverlay}><View style={styles.modalContent} accessibilityViewIsModal>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>{isEditing?'Editar anotação':'Detalhe da anotação'}</Text>
-          <TouchableOpacity accessibilityLabel="Fechar" onPress={handleClose} disabled={actionLoading}><Text style={styles.closeIcon}>×</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar anotação" style={{minHeight:TOUCH_TARGET,minWidth:TOUCH_TARGET,justifyContent:"center",alignItems:"center"}} onPress={handleClose} disabled={actionLoading}><Text style={styles.closeIcon}>×</Text></TouchableOpacity>
         </View>
         <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
           {isEditing?<View>
             <Text style={{color:'#CBD5E1',marginBottom:5}}>Página de referência (opcional)</Text>
-            <TextInput accessibilityLabel="Página de referência" style={[styles.editInput,{minHeight:42,marginBottom:10}]} keyboardType="numeric" value={editedPage} onChangeText={setEditedPage} editable={!actionLoading}/>
+            <TextInput accessibilityLabel="Página de referência" style={[styles.editInput,{minHeight:48,marginBottom:10}]} keyboardType="numeric" value={editedPage} onChangeText={setEditedPage} editable={!actionLoading}/>
             <Text style={{color:'#CBD5E1',marginBottom:5}}>Anotação</Text>
             <TextInput accessibilityLabel="Anotação" style={styles.editInput} multiline value={editedContent} onChangeText={setEditedContent} editable={!actionLoading} maxLength={CONTENT_MAX*2}/>
             {selectedInsight?.isPublic&&<Text style={{color:'#94A3B8',marginTop:8}}>Ao editar, a anotação volta a ser privada.</Text>}
           </View>:<Text style={styles.modalText}>{selectedInsight?.content}</Text>}
         </ScrollView>
-        <View style={styles.modalFooter}><Text style={styles.modalDate}>{selectedInsight?.createdAt?new Date(selectedInsight.createdAt).toLocaleDateString('pt-BR'):''}</Text>
+        <View style={styles.modalFooter}><Text style={styles.modalDate}>{selectedInsight?.createdAt?new Date(selectedInsight.createdAt).toLocaleDateString('pt-BR',{timeZone:'UTC'}):''}</Text>
           {selectedInsight?.page!=null&&<Text style={styles.insightPage}>Pág. {selectedInsight.page}</Text>}
         </View>
+        {selectedInsight&&<Text style={{color:palette.muted,marginBottom:12}}>{insightSessionLabel(selectedInsight,sessions)}</Text>}
         <View style={styles.actionButtonsContainer}>
           {isEditing?<>
-            <TouchableOpacity style={[styles.actionBtn,styles.cancelBtn]} disabled={actionLoading} onPress={cancelEdit}><Text style={styles.cancelBtnText}>Cancelar</Text></TouchableOpacity>
-            <TouchableOpacity style={[styles.actionBtn,styles.saveBtn]} disabled={actionLoading} onPress={save}>{actionLoading?<ActivityIndicator color="#FFF"/>:<Text style={styles.saveBtnText}>Salvar</Text>}</TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.cancelBtn]} disabled={actionLoading} onPress={cancelEdit}><Text style={styles.cancelBtnText}>Cancelar</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.saveBtn]} disabled={actionLoading} onPress={save}>{actionLoading?<ActivityIndicator color="#0B0F1A"/>:<Text style={styles.saveBtnText}>Salvar</Text>}</TouchableOpacity>
           </>:<>
-            <TouchableOpacity style={[styles.actionBtn,styles.deleteBtn]} disabled={actionLoading} onPress={remove}><Text style={styles.deleteBtnText}>Excluir</Text></TouchableOpacity>
-            <TouchableOpacity style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={()=>setIsEditing(true)}><Text style={styles.editBtnText}>Editar</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.deleteBtn]} disabled={actionLoading} onPress={remove}><Text style={styles.deleteBtnText}>Excluir</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={()=>setIsEditing(true)}><Text style={styles.editBtnText}>Editar</Text></TouchableOpacity>
           </>}
         </View>
-      </View></View>
+      </View></SafeAreaView></KeyboardAvoidingView>
     </Modal>
-  </View>;
+  </SafeAreaView>;
 }

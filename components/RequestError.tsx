@@ -19,6 +19,6 @@ const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
   title: { color: '#F8FAFC', fontWeight: '700', fontSize: 18, textAlign: 'center' },
   message: { color: '#CBD5E1', textAlign: 'center', fontSize: 14 },
-  button: { backgroundColor: '#162C3E', borderRadius: 12, paddingHorizontal: 20, paddingVertical: 12 },
+  button: { backgroundColor: '#162C3E', borderRadius: 12, paddingHorizontal: 20, paddingVertical: 12, minHeight:48, justifyContent:"center" },
   buttonText: { color: '#7DD3FC', fontWeight: '600' },
 });

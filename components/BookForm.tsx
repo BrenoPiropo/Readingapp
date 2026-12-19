@@ -42,13 +42,13 @@ export function BookForm({ initial, minimumPages=1, submitLabel, onSave, onSucce
     <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={()=>void submit()} style={[styles.button,loading&&{opacity:0.6}]}>
       {loading?<ActivityIndicator color="#0B0F1A"/>:<Text style={styles.buttonText}>{submitLabel}</Text>}
     </TouchableOpacity>
-    {onCancel && <TouchableOpacity disabled={loading} accessibilityRole="button" onPress={onCancel}><Text style={styles.cancel}>Cancelar</Text></TouchableOpacity>}
+    {onCancel && <TouchableOpacity disabled={loading} accessibilityRole="button" onPress={onCancel} style={{minHeight:48,justifyContent:"center"}}><Text style={styles.cancel}>Cancelar</Text></TouchableOpacity>}
   </View>;
 }
 const styles=StyleSheet.create({
   form:{gap:12,backgroundColor:'#161B2B',padding:16,borderRadius:16},
   field:{gap:6},label:{fontWeight:'600',color:'#CBD5E1',fontSize:14},
-  input:{color:'#F8FAFC',backgroundColor:'#0B0F1A',borderColor:'#334155',borderWidth:1,borderRadius:10,padding:12},
-  error:{color:'#FCA5A5',fontSize:14},button:{backgroundColor:'#38BDF8',borderRadius:12,padding:14,alignItems:'center'},
+  input:{color:'#F8FAFC',backgroundColor:'#0B0F1A',borderColor:'#334155',borderWidth:1,borderRadius:10,padding:12,minHeight:48},
+  error:{color:'#FCA5A5',fontSize:14},button:{backgroundColor:'#38BDF8',borderRadius:12,padding:14,minHeight:48,justifyContent:"center",alignItems:'center'},
   buttonText:{color:'#0B0F1A',fontWeight:'700'},cancel:{textAlign:'center',color:'#7DD3FC',padding:10}
 });

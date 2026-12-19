@@ -1,16 +1,15 @@
-import { Drawer } from 'expo-router/drawer';
-import { Pressable, SafeAreaView, Text, View } from 'react-native';
-import { useSession } from '@/src/auth/SessionProvider';
+import { Stack } from 'expo-router';
+import { palette } from '@/src/theme/tokens';
 
-function DrawerContent() {
-  const { user, signOut } = useSession();
-  return <SafeAreaView style={{ flex: 1, padding: 20, paddingTop: 50, gap: 12 }}>
-    <View><Text style={{ fontSize: 20, fontWeight: 'bold' }}>{user?.name}</Text><Text>{user?.email}</Text></View>
-    <Pressable accessibilityRole="button" onPress={() => void signOut()}><Text style={{ color: '#B91C1C', paddingVertical: 12 }}>Sair da conta</Text></Pressable>
-  </SafeAreaView>;
-}
-export default function PrivateLayout() {
-  return <Drawer drawerContent={() => <DrawerContent />} screenOptions={{ headerShown: false, drawerStyle: { width: 260 } }}>
-    <Drawer.Screen name="(tabs)" options={{ drawerLabel: 'Estante' }} />
-  </Drawer>;
+export default function PrivateLayout(){
+  return <Stack initialRouteName="(tabs)" screenOptions={{headerShown:false,contentStyle:{backgroundColor:palette.background}}}>
+    <Stack.Screen name="(tabs)"/>
+    <Stack.Screen name="book/[id]"/>
+    <Stack.Screen name="create-book"/>
+    <Stack.Screen name="edit-book"/>
+    <Stack.Screen name="create-session"/>
+    <Stack.Screen name="create-insight"/>
+    <Stack.Screen name="book-insights"/>
+    <Stack.Screen name="create-review"/>
+  </Stack>;
 }
