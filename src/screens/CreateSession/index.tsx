@@ -56,7 +56,7 @@ export function CreateSessionScreen() {
       await api.post('/sessions', payload);
 
       Alert.alert("Sucesso!", "Sessão registrada com sucesso.");
-      router.replace('/(tabs)'); 
+      router.replace('/');
     } catch (error: any) {
       console.log("Erro detalhado do Backend:", error.response?.data);
       Alert.alert("Erro ao salvar", "O servidor rejeitou os dados. Verifique o console.");

@@ -8,7 +8,14 @@ export interface StreakData {
   readDates: string[]; // Array de datas ISO (YYYY-MM-DD) em que leu
 }
 
-const STREAK_KEY = '@reading_app_streak';
+import { getCurrentUser } from '../auth/SessionProvider';
+import { accountScope } from '../auth/contract';
+
+function streakKey(): string | null {
+  const user = getCurrentUser();
+  if (!user) return null;
+  return '@reading_app_streak:' + accountScope(user);
+}
 
 // === FUNÇÃO: OBTER DATA ATUAL NO FORMATO YYYY-MM-DD ===
 export const getToday = (): string => {
@@ -44,9 +51,9 @@ export const getLast7Days = (): { date: string; label: string; shortLabel: strin
 };
 
 // === FUNÇÃO: CARREGAR OFENSIVA ===
-export const loadStreak = async (): Promise<StreakData> => {
+export const loadStreak = async (key = streakKey()): Promise<StreakData> => {
   try {
-    const stored = await AsyncStorage.getItem(STREAK_KEY);
+    const stored = key ? await AsyncStorage.getItem(key) : null;
     if (stored) {
       const data: StreakData = JSON.parse(stored);
 
@@ -77,9 +84,9 @@ export const loadStreak = async (): Promise<StreakData> => {
 };
 
 // === FUNÇÃO: SALVAR OFENSIVA ===
-export const saveStreak = async (data: StreakData): Promise<void> => {
+export const saveStreak = async (data: StreakData, key = streakKey()): Promise<void> => {
   try {
-    await AsyncStorage.setItem(STREAK_KEY, JSON.stringify(data));
+    if (key) await AsyncStorage.setItem(key, JSON.stringify(data));
   } catch (error) {
     console.error('Erro ao salvar ofensiva:', error);
   }
@@ -95,7 +102,8 @@ export const registerReading = async (): Promise<{
   const today = getToday();
   const yesterday = getYesterday();
 
-  const data = await loadStreak();
+  const key = streakKey();
+  const data = await loadStreak(key);
 
   // Já leu hoje?
   if (data.lastReadDate === today) {
@@ -126,7 +134,7 @@ export const registerReading = async (): Promise<{
     readDates: [...data.readDates, today],
   };
 
-  await saveStreak(updatedData);
+  await saveStreak(updatedData, key);
 
   return {
     streak: newStreak,
@@ -167,5 +175,6 @@ export const daysToNextMilestone = async (): Promise<number> => {
 
 // === FUNÇÃO: RESETAR OFENSIVA (DEBUG) ===
 export const resetStreak = async (): Promise<void> => {
-  await AsyncStorage.removeItem(STREAK_KEY);
+  const key = streakKey();
+  if (key) await AsyncStorage.removeItem(key);
 };

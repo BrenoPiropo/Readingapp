@@ -1,4 +1,4 @@
-import { BookDetailsScreen } from '../../src/screens/BookDetails';
+import { BookDetailsScreen } from '@/src/screens/BookDetails';
 
 export default function BookDetailsRoute() {
   return <BookDetailsScreen />;

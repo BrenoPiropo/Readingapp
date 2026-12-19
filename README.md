@@ -48,3 +48,19 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## FS-02 — Autenticação e API
+
+A branch de trabalho usa o backend NestJS com prefixo obrigatório /api. A API exige JWT; o cadastro e o login são públicos.
+
+1. Instale as dependências com Node 22: npm ci --legacy-peer-deps.
+2. Para Android emulador, a URL padrão em desenvolvimento é http://10.0.2.2:3000/api. Para aparelho físico, copie .env.example para .env.local e substitua o endereço pelo IP LAN da máquina que executa o backend.
+3. Para iOS simulator ou web local, o padrão em desenvolvimento é http://localhost:3000/api.
+4. Em release, configure EXPO_PUBLIC_API_URL com a origem HTTPS real; HTTP e URL ausente são recusados. A variável é pública: nunca inclua senhas ou chaves.
+5. Execute npm run test:fs02, npm run typecheck e npm start. Use conta e banco descartáveis para homologar cadastro, login, reinício, logout, 401 e inclusão/listagem de livro.
+6. Em Android/iOS, o JWT é persistido no SecureStore; na web fica somente em memória (recarregar exige novo login). Não há refresh token nesta tarefa. O logout remove a credencial local, não revoga um JWT no servidor.
+7. A ofensiva local agora é separada por origem e usuário. O histórico local anterior sem proprietário não foi migrado automaticamente para evitar atribuição incorreta.
+8. Se um livro de busca não informar número de páginas, a inclusão é bloqueada com aviso; cadastro manual, idempotência e identidade da edição são FS-09.
+9. Não usar banco de produção na homologação.
+
+A execução dos testes de cliente em Node simula APIs nativas e transporte; não substitui a validação em Android/iOS. O backend possui teste HTTP do contrato e smoke de integração para MySQL descartável em CI.

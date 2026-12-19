@@ -98,16 +98,19 @@ export function CreateBookScreen() {
   // Criar livro no backend
   const handleCreateBook = async () => {
     if (!selectedBook) return;
+    if (!Number.isInteger(selectedBook.totalPages) || selectedBook.totalPages <= 0) {
+      Alert.alert("Total de páginas indisponível", "Selecione um livro com número de páginas informado.");
+      return;
+    }
 
     try {
       // CORREÇÃO: Envia os campos exatamente como o backend espera
       await api.post('/books', {
         title: selectedBook.title,
         author: selectedBook.author,
-        totalPages: selectedBook.totalPages || 0,
-        coverUrl: selectedBook.coverUrl || null,
+        totalPages: selectedBook.totalPages,
+        ...(selectedBook.coverUrl ? { coverUrl: selectedBook.coverUrl } : {}),
         status: 'to_read',           // Agora o backend aceita "to_read"
-        userId: 1,                   // TEMPORÁRIO: até ter autenticação
       });
       router.back();
     } catch (error: any) {

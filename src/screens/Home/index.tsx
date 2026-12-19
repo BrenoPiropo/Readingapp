@@ -11,9 +11,10 @@ import {
   StatusBar,
   Animated,
 } from 'react-native';
-import { useNavigation, useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../services/api';
+import { useSession } from '../../auth/SessionProvider';
 import { loadStreak, StreakData } from '../../services/streakService';
 import { StreakWidget } from '../../../components/StreakWidget';
 import { styles, getCoverGradient, Colors } from './styles';
@@ -140,7 +141,7 @@ const StatsRow = ({ books, streak }: { books: Book[]; streak: number }) => {
 };
 
 export function HomeScreen() {
-  const navigation = useNavigation();
+  const { user, signOut } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -207,6 +208,10 @@ export function HomeScreen() {
           }
           ListHeaderComponent={
             <View>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+                <Text style={{ color: Colors.textPrimary, fontSize: 16, flex: 1 }} numberOfLines={1}>{user?.name}</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sair da conta" onPress={() => void signOut()}><Text style={{ color: Colors.accent, padding: 10 }}>Sair</Text></TouchableOpacity>
+              </View>
               <StreakWidget />
               <StatsRow books={books} streak={streakData?.currentStreak || 0} />
               <Text style={styles.sectionTitle}>Sua Estante</Text>

@@ -1,78 +1,26 @@
+import { Stack } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Drawer } from 'expo-router/drawer';
-import { View, Image, StyleSheet, SafeAreaView, Text } from 'react-native';
-import { useEffect } from 'react';
-import * as SplashScreen from 'expo-splash-screen';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { SessionProvider, useSession } from '@/src/auth/SessionProvider';
 
-SplashScreen.preventAutoHideAsync();
-
-function CustomDrawerContent() {
+function Navigation() {
+  const { user, loading, restoreError, retry, signOut } = useSession();
+  if (loading || restoreError) return (
+    <View style={{ flex: 1, backgroundColor: '#0B0F1A', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 18 }}>
+      {loading ? <ActivityIndicator color="#38BDF8" size="large" /> : <>
+        <Text style={{ color: '#fff', textAlign: 'center' }}>Não foi possível verificar ou limpar sua sessão.</Text>
+        <Pressable onPress={() => void retry()}><Text style={{ color: '#38BDF8' }}>Tentar novamente</Text></Pressable>
+        <Pressable onPress={() => void signOut()}><Text style={{ color: '#fff' }}>Limpar sessão</Text></Pressable>
+      </>}
+    </View>
+  );
   return (
-    <SafeAreaView style={styles.drawerContainer}>
-      <View style={styles.profileSection}>
-        {/* Foto de Perfil com borda destacada */}
-        <Image 
-          source={{ uri: 'https://github.com/brenopiropo.png' }} 
-          style={styles.profileImage}
-        />
-        <Text style={styles.profileName}>Breno Piropo</Text>
-      </View>
-    </SafeAreaView>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!user}><Stack.Screen name="sign-in" /></Stack.Protected>
+      <Stack.Protected guard={!!user}><Stack.Screen name="(private)" /></Stack.Protected>
+    </Stack>
   );
 }
-
 export default function RootLayout() {
-  useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
-
-  return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <Drawer 
-        drawerContent={() => <CustomDrawerContent />}
-        screenOptions={{
-          // Isso remove o título/header de TODAS as telas do Drawer
-          headerShown: false, 
-          drawerStyle: {
-            width: 140, 
-            backgroundColor: '#FFFFFF',
-          },
-        }}
-      >
-        <Drawer.Screen
-          name="(tabs)" 
-          options={{
-            drawerLabel: 'Hoe',
-            // O título aqui é removido visualmente pelo headerShown: false acima
-          }}
-        />
-      </Drawer>
-    </GestureHandlerRootView>
-  );
+  return <GestureHandlerRootView style={{ flex: 1 }}><SessionProvider><Navigation /></SessionProvider></GestureHandlerRootView>;
 }
-
-const styles = StyleSheet.create({
-  drawerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    paddingTop: 50,
-    backgroundColor: '#FFF',
-  },
-  profileSection: {
-    alignItems: 'center',
-  },
-  profileImage: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    borderWidth: 3,
-    borderColor: '#007AFF',
-    marginBottom: 10,
-  },
-  profileName: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-    textAlign: 'center',
-  },
-});

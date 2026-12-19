@@ -6,7 +6,7 @@ import {
   loadStreak,
   getWeekStreakStatus,
   StreakData,
-} from '../../ReadingApp/src/services/streakService';
+} from '../src/services/streakService';
 
 const StreakColors = {
   flame: '#F87171',
