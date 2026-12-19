@@ -17,7 +17,9 @@
     "test:fs10-fs11": "node --test scripts/test-fs10-fs11.cjs",
     "enable:push": "node scripts/enable-push.cjs",
     "test:fs16-fs18": "node --test scripts/test-fs16-fs18.cjs",
-    "test:fs19-fs21": "node --test scripts/test-fs19-fs21.cjs"
+    "test:fs19-fs21": "node --test scripts/test-fs19-fs21.cjs",
+    "test:fs22-fs26": "node --test scripts/test-fs22-fs26.cjs",
+    "test": "node --test scripts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

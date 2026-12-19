@@ -1,8 +1,9 @@
+import { SyncProvider } from '@/src/offline/SyncProvider';
 import { Stack } from 'expo-router';
 import { palette } from '@/src/theme/tokens';
 
 export default function PrivateLayout(){
-  return <Stack initialRouteName="(tabs)" screenOptions={{headerShown:false,contentStyle:{backgroundColor:palette.background}}}>
+  return <SyncProvider><Stack initialRouteName="(tabs)" screenOptions={{headerShown:false,contentStyle:{backgroundColor:palette.background}}}>
     <Stack.Screen name="(tabs)"/>
     <Stack.Screen name="book/[id]"/>
     <Stack.Screen name="create-book"/>
@@ -11,5 +12,8 @@ export default function PrivateLayout(){
     <Stack.Screen name="create-insight"/>
     <Stack.Screen name="book-insights"/>
     <Stack.Screen name="create-review"/>
-  </Stack>;
+  <Stack.Screen name="sync"/>
+    <Stack.Screen name="feed"/>
+    <Stack.Screen name="xp"/>
+  </Stack></SyncProvider>;
 }

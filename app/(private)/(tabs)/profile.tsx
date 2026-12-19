@@ -18,6 +18,9 @@ export default function ProfileScreen(){
       </View>
       <Pressable accessibilityRole="button" style={styles.action} onPress={()=>router.navigate('/')}><Text style={styles.actionText}>Ir para minha estante</Text></Pressable>
       <Pressable accessibilityRole="button" style={styles.action} onPress={()=>router.navigate('/explore')}><Text style={styles.actionText}>Buscar livros no catálogo</Text></Pressable>
+      <Pressable accessibilityRole="button" style={styles.action} onPress={()=>router.push('/xp')}><Text style={styles.actionText}>Meu progresso e XP</Text></Pressable>
+      <Pressable accessibilityRole="button" style={styles.action} onPress={()=>router.push('/feed')}><Text style={styles.actionText}>Comunidade</Text></Pressable>
+      <Pressable accessibilityRole="button" style={styles.action} onPress={()=>router.push('/sync')}><Text style={styles.actionText}>Sincronizacao</Text></Pressable>
       <Pressable accessibilityRole="button" style={[styles.action,{borderColor:'#7F1D1D'}]} onPress={()=>Alert.alert('Sair da conta?','Sua sessão será encerrada.',[{text:'Cancelar',style:'cancel'},{text:'Sair',style:'destructive',onPress:()=>void signOut()}])}><Text style={[styles.actionText,{color:palette.danger}]}>Sair da conta</Text></Pressable>
     </ScrollView>
   </SafeAreaView>;

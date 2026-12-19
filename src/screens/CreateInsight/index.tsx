@@ -2,6 +2,10 @@ import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import api from '../../services/api';
+import {useSession} from '../../auth/SessionProvider';
+import {knownBook,knownSession,canUseOffline} from '../../offline/readingCache';
+import {useSync} from '../../offline/SyncProvider';
+import {commandKey,InsightPayload} from '../../offline/queue';
 import { styles } from './styles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { backOrReplace,bookRoute } from '../../services/navigation';
@@ -14,6 +18,10 @@ interface BookContext { id:number; totalPages:number; sessions:{id:number;readAt
 export function CreateInsightScreen(){
   const params=useLocalSearchParams();
   const router=useRouter();
+  const {enqueue}=useSync();
+  const {user}=useSession();
+  const [offline,setOffline]=useState(false);
+  const pending=useRef<{payload:InsightPayload;key:string}|null>(null);
   const bookId=parsePage(params.bookId);
   const hasSession=params.sessionId!==undefined;
   const sessionId=hasSession?parsePage(params.sessionId):null;
@@ -25,8 +33,18 @@ export function CreateInsightScreen(){
   const gate=useRef(new LatestRequest<BookContext>()).current;
   const load=useCallback(()=>{
     if(bookId===null||(hasSession&&sessionId===null)){setContext({status:'error',message:'Livro ou sessão inválida.'});return;}
-    gate.run(async signal=>(await api.get<BookContext>('/books/'+bookId,{signal})).data,setContext);
-  },[bookId,sessionId,hasSession,gate]);
+    setOffline(false);
+   gate.run(async signal=>{
+   try{const book=(await api.get<Omit<BookContext,'sessions'>>('/books/'+bookId+'/summary',{signal})).data;
+   const session=sessionId===null?null:(await api.get<BookContext['sessions'][number]&{bookId:number}>('/sessions/'+sessionId,{signal})).data;
+   return {...book,sessions:session&&session.bookId===bookId?[session]:[]};
+   }catch(e){if(signal.aborted||!user||!canUseOffline(e))throw e;
+     const book=knownBook(user.id,bookId),session=sessionId===null?undefined:knownSession(user.id,bookId,sessionId);
+     if(!book||(sessionId!==null&&!session))throw e;
+     if(!signal.aborted)setOffline(true);return {...book,sessions:session?[session]:[]};
+   }
+  },setContext);
+  },[bookId,sessionId,hasSession,gate,user]);
   useFocusEffect(useCallback(()=>{load();return()=>gate.cancel();},[load,gate]));
 
   const handleSaveInsight=async()=>{
@@ -38,7 +56,9 @@ export function CreateInsightScreen(){
     }
     busy.current=true;setLoading(true);
     try{
-      await api.post('/insights',{bookId,...fields,...(sessionId!==null?{sessionId}:{})});
+      const payload={bookId,...fields,...(sessionId!==null?{sessionId}:{})};
+      if(!pending.current||JSON.stringify(pending.current.payload)!==JSON.stringify(payload))pending.current={payload,key:commandKey()};
+      await enqueue({kind:'insight',...pending.current});Alert.alert('Registro salvo no dispositivo','A anotacao sera sincronizada quando houver conexao.');
       backOrReplace(router,bookId!==null?bookRoute(bookId):'/');
     }catch(error){Alert.alert('Erro ao salvar',contentError(error));}
     finally{busy.current=false;setLoading(false);}
@@ -54,6 +74,7 @@ export function CreateInsightScreen(){
           {context.status==='loading'&&<ActivityIndicator color="#38BDF8"/>}
           {context.status==='error'&&<RequestError message={context.message} retry={load}/>}
           {context.status==='success'&&<>
+            {offline&&<Text style={styles.subtitle}>Dados locais da ultima consulta. A validacao final ocorrera na sincronizacao.</Text>}
             {sessionId!==null&&<Text style={styles.subtitle}>{context.data.sessions?.some(s=>s.id===sessionId)?'Sessão #'+sessionId+' — '+context.data.sessions.find(s=>s.id===sessionId)?.readAt:'Sessão indisponível. Volte ao livro.'}</Text>}
             <View style={{marginBottom:16}}>
               <Text style={styles.label}>Página de referência (opcional, 1–{context.data.totalPages})</Text>

@@ -24,7 +24,7 @@ export function CreateReviewScreen(){
   const gate=useRef(new LatestRequest<BookContext>()).current;
   const load=useCallback(()=>{
     if(bookId===null){setContext({status:'error',message:'Livro inválido.'});return;}
-    gate.run(async signal=>(await api.get<BookContext>('/books/'+bookId,{signal})).data,state=>{
+    gate.run(async signal=>(await api.get<BookContext>('/books/'+bookId+'/summary',{signal})).data,state=>{
       if(state.status==='success'){
         const draft=reviewDraft(state.data.review);
         setRating(draft.rating);setContent(draft.content);setReviewId(draft.reviewId);

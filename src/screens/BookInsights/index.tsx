@@ -8,13 +8,14 @@ import { validateInsight,contentError,CONTENT_MAX,deletionNotice } from '../../s
 import { parsePage } from '../../services/readingRules';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HistoryFilterFields } from '../../../components/HistoryFilterFields';
-import { HistoryInsight,HistorySession,InsightOrder,SessionFilter,filterInsights,validateHistoryFilters,insightSessionLabel } from '../../services/historyPresentation';
+import { HistoryInsight,HistorySession,InsightOrder,SessionFilter,validateHistoryFilters,insightSessionLabel } from '../../services/historyPresentation';
 import { backOrReplace,bookRoute } from '../../services/navigation';
 import { palette,TOUCH_TARGET } from '../../theme/tokens';
+import { useCursorPage } from '../../services/useCursorPage';
 import { RequestError } from '../../../components/RequestError';
 
 type Insight=HistoryInsight;
-interface BookContext {id:number;totalPages:number;insights:Insight[];sessions:HistorySession[]}
+interface BookContext {id:number;totalPages:number;insightCount:number}
 
 export function BookInsightsScreen(){
   const {bookId:rawId,sessionId:rawSession}=useLocalSearchParams();
@@ -34,10 +35,15 @@ export function BookInsightsScreen(){
   const gate=useRef(new LatestRequest<BookContext>()).current;
   const fetchInsights=useCallback(()=>{
     if(bookId===null||(rawSession!==undefined&&parsePage(rawSession)===null)){setState({status:'error',message:'Livro inválido.'});return;}
-    gate.run(async signal=>(await api.get<BookContext>('/books/'+bookId,{signal})).data,setState);
+    gate.run(async signal=>(await api.get<BookContext>('/books/'+bookId+'/summary',{signal})).data,setState);
   },[bookId,rawSession,gate]);
   useFocusEffect(useCallback(()=>{fetchInsights();return()=>gate.cancel();},[fetchInsights,gate]));
 
+  const filters=state.status==='success'?validateHistoryFilters(date,page,state.data.totalPages):null;
+  const query=filters?.ok?['order='+order,filters.date?'date='+encodeURIComponent(filters.date):'',filters.page?'page='+filters.page:'',sessionFilter==='all'?'':'session='+sessionFilter].filter(Boolean).join('&'):'';
+  const paged=useCursorPage<Insight>('/insights/book/'+bookId+'/page?'+query,state.status==='success'&&!!filters?.ok);
+  const sessions:HistorySession[]=[];
+  const visible=filters?.ok?paged.items:[];
   const open=(insight:Insight)=>{
     setSelectedInsight(insight);setEditedContent(insight.content);
     setEditedPage(insight.page==null?'':String(insight.page));setIsEditing(false);
@@ -55,7 +61,7 @@ export function BookInsightsScreen(){
   const run=async(action:()=>Promise<unknown>)=>{
     if(busy.current)return;
     busy.current=true;setActionLoading(true);
-    try{await action();close();fetchInsights();}
+    try{await action();close();fetchInsights();paged.refresh();}
     catch(error){Alert.alert('Erro na operação',contentError(error));}
     finally{busy.current=false;setActionLoading(false);}
   };
@@ -66,6 +72,9 @@ export function BookInsightsScreen(){
     const id=selectedInsight.id;
     void run(()=>api.patch('/insights/'+id,fields));
   };
+  const share=()=>{if(!selectedInsight)return;const item=selectedInsight,publish=!item.isPublic;
+    Alert.alert(publish?'Publicar anotacao?':'Tornar privada?',publish?'Seu nome, livro e anotacao ficarao visiveis na comunidade.':'A anotacao sera retirada da comunidade.',[{text:'Cancelar'},{text:'Confirmar',onPress:()=>void run(()=>api.patch('/insights/'+item.id+'/visibility',{isPublic:publish}))}]);
+  };
   const remove=()=>{
     if(!selectedInsight||busy.current)return;
     const id=selectedInsight.id;
@@ -73,9 +82,7 @@ export function BookInsightsScreen(){
     Alert.alert(title,message,[{text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>void run(()=>api.delete('/insights/'+id))}]);
   };
 
-  const filters=state.status==='success'?validateHistoryFilters(date,page,state.data.totalPages):null;
-  const sessions=state.status==='success'?state.data.sessions??[]:[];
-  const visible=state.status==='success'&&filters?.ok?filterInsights(state.data.insights??[],sessions,{session:sessionFilter,date:filters.date,page:filters.page,order}):[];
+
   const chip=(label:string,selected:boolean,onPress:()=>void)=><Pressable accessibilityRole="button" accessibilityState={{selected}} onPress={onPress} style={{minHeight:TOUCH_TARGET,justifyContent:'center',padding:10,borderWidth:1,borderColor:selected?palette.accent:palette.border,borderRadius:10}}><Text style={{color:selected?palette.accent:palette.secondary,fontWeight:'600'}}>{label}</Text></Pressable>;
   return <SafeAreaView style={styles.container} edges={['top','bottom','left','right']}>
     <StatusBar barStyle="light-content" backgroundColor="#0B0F1A"/>
@@ -98,7 +105,8 @@ export function BookInsightsScreen(){
         </View>
         <HistoryFilterFields date={date} page={page} setDate={setDate} setPage={setPage} dateLabel="Data da sessão ou da anotação (UTC)" error={filters&&!filters.ok?filters.error:undefined}/>
       </View>}
-      ListEmptyComponent={filters?.ok?<Text style={styles.emptyText}>{state.data.insights?.length?'Nenhum insight corresponde aos filtros.':'Você não tem nenhum insight registrado.'}</Text>:null}
+      ListFooterComponent={paged.cursor?<TouchableOpacity accessibilityRole="button" style={{minHeight:48,justifyContent:"center"}} disabled={paged.loading} onPress={paged.more}><Text style={{color:palette.accent}}>Carregar mais</Text></TouchableOpacity>:null}
+      ListEmptyComponent={paged.loading?<ActivityIndicator color={palette.accent}/>:paged.error?<RequestError message={paged.error} retry={paged.refresh}/>:filters?.ok?<Text style={styles.emptyText}>{state.data.insightCount?'Nenhum insight corresponde aos filtros.':'Você não tem nenhum insight registrado.'}</Text>:null}
       renderItem={({item})=><TouchableOpacity accessibilityRole="button" accessibilityLabel={"Abrir anotação: "+item.content+"; "+insightSessionLabel(item,sessions)} style={styles.insightCard} activeOpacity={0.7} onPress={()=>open(item)}>
         <View style={styles.insightIndicator}/><View style={{flex:1}}>
           <Text style={styles.insightContent} numberOfLines={3}>{item.content}</Text>
@@ -134,6 +142,7 @@ export function BookInsightsScreen(){
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.saveBtn]} disabled={actionLoading} onPress={save}>{actionLoading?<ActivityIndicator color="#0B0F1A"/>:<Text style={styles.saveBtnText}>Salvar</Text>}</TouchableOpacity>
           </>:<>
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.deleteBtn]} disabled={actionLoading} onPress={remove}><Text style={styles.deleteBtnText}>Excluir</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={share}><Text style={styles.editBtnText}>{selectedInsight?.isPublic?"Tornar privada":"Publicar"}</Text></TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={()=>setIsEditing(true)}><Text style={styles.editBtnText}>Editar</Text></TouchableOpacity>
           </>}
         </View>

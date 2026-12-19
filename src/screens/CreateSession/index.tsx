@@ -12,7 +12,7 @@ import {
   StatusBar
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import api from '../../services/api';
+import { useSync } from '../../offline/SyncProvider';
 import { styles } from './styles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { backOrReplace,bookRoute } from '../../services/navigation';
@@ -23,6 +23,7 @@ import { SessionSubmission } from '../../services/sessionSubmission';
 export function CreateSessionScreen() {
   const { bookId, totalPages } = useLocalSearchParams();
   const router = useRouter();
+  const {enqueue}=useSync();
 
   const [startPage, setStartPage] = useState('');
   const [endPage, setEndPage] = useState('');
@@ -48,10 +49,10 @@ export function CreateSessionScreen() {
     setLoading(true);
     try {
       const saved = await submission.submit(id, start, end,
-        (payload, key) => api.post('/sessions', payload, { headers: { 'Idempotency-Key': key } }));
+        (payload,key)=>enqueue({kind:'session',payload,key}));
       if (!saved) return;
 
-      Alert.alert("Sucesso!", "Sessão registrada com sucesso.");
+      Alert.alert("Registro salvo no dispositivo", "A estante sera atualizada depois da sincronizacao.");
       backOrReplace(router,bookRoute(id));
     } catch (error: any) {
 

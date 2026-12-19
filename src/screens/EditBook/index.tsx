@@ -22,7 +22,7 @@ export function EditBookScreen(){
   const gate=useRef(new LatestRequest<ExistingBook>()).current;
   const load=useCallback(()=>{
     if(id===null){setState({status:'error',message:'Identificador do livro inválido.'});return;}
-    gate.run(async signal=>(await api.get<ExistingBook>('/books/'+id,{signal})).data,setState);
+    gate.run(async signal=>(await api.get<ExistingBook>('/books/'+id+'/summary',{signal})).data,setState);
   },[id,gate]);
   useFocusEffect(useCallback(()=>{load();return()=>gate.cancel();},[load,gate]));
   return <SafeAreaView style={styles.screen}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}><ScrollView contentContainerStyle={{padding:20}} keyboardShouldPersistTaps="handled">

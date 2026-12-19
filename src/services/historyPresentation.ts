@@ -1,6 +1,6 @@
 import { isCivilDate,parsePage } from './readingRules';
-export interface HistorySession {id:number;startPage:number;endPage:number;readAt:string}
-export interface HistoryInsight {id:number;content:string;createdAt?:string|null;page?:number|null;sessionId?:number|null;isPublic?:boolean}
+export interface HistorySession {id:number;bookId?:number;startPage:number;endPage:number;readAt:string}
+export interface HistoryInsight {id:number;content:string;createdAt?:string|null;page?:number|null;sessionId?:number|null;isPublic?:boolean;session?:HistorySession|null}
 export type InsightOrder='recent'|'page';
 export type SessionFilter='all'|'unlinked'|number;
 const time=(date?:string|null)=>{const value=date?Date.parse(date):NaN;return Number.isFinite(value)?value:-Infinity;};
@@ -8,7 +8,7 @@ export const orderSessions=<T extends HistorySession>(items:readonly T[])=>[...i
 const recent=<T extends HistoryInsight>(a:T,b:T)=>time(b.createdAt)-time(a.createdAt)||b.id-a.id;
 export const orderInsights=<T extends HistoryInsight>(items:readonly T[],order:InsightOrder='recent')=>[...items].sort((a,b)=>order==='page'?((a.page??Infinity)-(b.page??Infinity)||recent(a,b)):recent(a,b));
 export function sessionForInsight(insight:HistoryInsight,sessions:readonly HistorySession[]):HistorySession|undefined{
-  return insight.sessionId==null?undefined:sessions.find(s=>s.id===insight.sessionId);
+  return insight.sessionId==null?undefined:(insight.session&&insight.session.id===insight.sessionId?insight.session:sessions.find(s=>s.id===insight.sessionId));
 }
 export function insightSessionLabel(insight:HistoryInsight,sessions:readonly HistorySession[]){
   if(insight.sessionId==null)return 'Anotação independente';
