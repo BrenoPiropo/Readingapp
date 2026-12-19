@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,9 +13,11 @@ import {
   StatusBar,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { searchBooks, SUGGESTED_BOOKS, BookSearchResult } from '../../services/bookSearchApi';
 import api from '../../services/api';
+import { LatestRequest, RequestState, requestError } from '../../services/latestRequest';
+import { RequestError } from '../../../components/RequestError';
 import { styles, getCoverGradient, Colors } from './styles';
 
 // === COMPONENTE: CAPA DO LIVRO COM FALLBACK ===
@@ -70,29 +72,37 @@ const SuggestedBookCard = ({ book, onSelect }: { book: BookSearchResult; onSelec
 export function CreateBookScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<BookSearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState<RequestState<BookSearchResult[]> | null>(null);
   const [selectedBook, setSelectedBook] = useState<BookSearchResult | null>(null);
+  const gate = useRef(new LatestRequest<BookSearchResult[]>()).current;
+  const searchInput = useRef('');
+  const selected = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!selected.current && searchInput.current.trim().length >= 3)
+      gate.run(signal => searchBooks(searchInput.current, 15, signal), setSearch, 350);
+    return () => gate.cancel();
+  }, [gate]));
 
-  // Debounce na busca
-  const handleSearch = useCallback(async (text: string) => {
+  const handleSearch = (text: string) => {
+    searchInput.current = text;
+    selected.current = false;
     setQuery(text);
+    setSelectedBook(null);
     if (text.trim().length < 3) {
-      setResults([]);
+      gate.cancel();
+      setSearch(null);
       return;
     }
+    gate.run(signal => searchBooks(text, 15, signal), setSearch, 350);
+  };
 
-    setLoading(true);
-    const data = await searchBooks(text, 15);
-    setResults(data);
-    setLoading(false);
-  }, []);
-
-  // Selecionar livro da busca ou sugestão
   const handleSelectBook = (book: BookSearchResult) => {
+    gate.cancel();
+    selected.current = true;
+    searchInput.current = book.title;
     setSelectedBook(book);
     setQuery(book.title);
-    setResults([]);
+    setSearch(null);
   };
 
   // Criar livro no backend
@@ -117,7 +127,7 @@ export function CreateBookScreen() {
       console.error('Erro ao criar livro:', error.response?.data || error.message);
       Alert.alert(
         'Erro ao criar livro',
-        error.response?.data?.message || 'Verifique se todos os campos estão preenchidos corretamente.'
+        requestError(error)
       );
     }
   };
@@ -158,7 +168,7 @@ export function CreateBookScreen() {
                 returnKeyType="search"
               />
               {query.length > 0 && (
-                <TouchableOpacity onPress={() => { setQuery(''); setResults([]); setSelectedBook(null); }}>
+                <TouchableOpacity onPress={() => handleSearch('')}>
                   <Text style={styles.clearIcon}>✕</Text>
                 </TouchableOpacity>
               )}
@@ -166,16 +176,18 @@ export function CreateBookScreen() {
           </View>
 
           {/* Resultados da busca */}
-          {loading ? (
+          {search?.status === 'loading' ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={Colors.accent} />
               <Text style={styles.loadingText}>Buscando livros...</Text>
             </View>
-          ) : results.length > 0 ? (
+          ) : search?.status === 'error' ? (
+            <RequestError message={search.message} retry={() => handleSearch(query)} />
+          ) : search?.status === 'success' && search.data.length > 0 ? (
             <View style={styles.resultsSection}>
               <Text style={styles.sectionLabel}>Resultados da busca</Text>
               <FlatList
-                data={results}
+                data={search.data}
                 keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
                   <SearchResultCard book={item} onSelect={handleSelectBook} />
@@ -184,7 +196,7 @@ export function CreateBookScreen() {
                 showsVerticalScrollIndicator={false}
               />
             </View>
-          ) : query.length >= 3 ? (
+          ) : search?.status === 'success' && search.data.length === 0 ? (
             <View style={styles.emptySearch}>
               <Text style={styles.emptyIcon}>📚</Text>
               <Text style={styles.emptyTitle}>Nenhum livro encontrado</Text>
@@ -213,7 +225,7 @@ export function CreateBookScreen() {
           )}
 
           {/* Livros sugeridos (só mostra se não estiver buscando) */}
-          {query.length < 3 && !selectedBook && (
+          {query.trim().length < 3 && !selectedBook && (
             <View style={styles.suggestedSection}>
               <Text style={styles.sectionLabel}>Sugestões para você</Text>
               <View style={styles.suggestedGrid}>

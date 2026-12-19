@@ -14,7 +14,10 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../services/api';
+import { LatestRequest } from '../../services/latestRequest';
+import { RequestError } from '../../../components/RequestError';
 import { useSession } from '../../auth/SessionProvider';
+import { ReadingMetrics } from '../../services/readingRules';
 import { calculateStreak, StreakData } from '../../services/streakService';
 import { StreakWidget } from '../../../components/StreakWidget';
 import { styles, getCoverGradient, Colors } from './styles';
@@ -32,6 +35,7 @@ interface Book {
   author: string;
   totalPages: number;
   currentPage: number;
+  readingMetrics: ReadingMetrics;
   status: string;
   coverUrl: string | null;
   sessions: Session[];
@@ -115,18 +119,19 @@ const StatsRow = ({ books, streak }: { books: Book[]; streak: number }) => {
     b.status?.toLowerCase() === 'reading' || b.status?.toLowerCase() === 'lendo'
   ).length;
   const totalPages = books.reduce((acc, book) => {
-    const currentPage = book.currentPage ?? 0;
-    return acc + currentPage;
+    return acc + (book.readingMetrics?.pagesRead ?? 0);
   }, 0);
 
+  const uniquePages = books.reduce((sum, b) => sum + (b.readingMetrics?.uniquePagesRead ?? 0), 0);
   const stats = [
     { value: totalBooks, label: 'Livros' },
     { value: reading, label: 'Lendo' },
-    { value: totalPages, label: 'Páginas' },
+    { value: totalPages, label: 'Páginas lidas' },
     { value: streak, label: 'Ofensiva', highlight: streak > 0 },
   ];
 
   return (
+    <View>
     <View style={styles.statsRow}>
       {stats.map((stat, i) => (
         <View key={i} style={[styles.statCard, stat.highlight && styles.statCardHot]}>
@@ -136,6 +141,8 @@ const StatsRow = ({ books, streak }: { books: Book[]; streak: number }) => {
           <Text style={styles.statLabel}>{stat.label}</Text>
         </View>
       ))}
+    </View>
+    <Text style={{ color: Colors.textSecondary, marginBottom: 12 }}>{uniquePages} páginas únicas registradas</Text>
     </View>
   );
 };
@@ -147,37 +154,34 @@ export function HomeScreen() {
 
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const gate = useRef(new LatestRequest<Book[]>()).current;
   const [refreshing, setRefreshing] = useState(false);
   const [streakData, setStreakData] = useState<StreakData | null>(null);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(20)).current;
 
-  const fetchBooks = async () => {
-    try {
-      const booksRes = await api.get<Book[]>('/books');
-      setBooks(booksRes.data);
-      setStreakData(calculateStreak(booksRes.data.flatMap(book => (book.sessions ?? []).map(session => session.readAt))));
-
-      Animated.parallel([
-        Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
-        Animated.timing(translateY, { toValue: 0, duration: 500, useNativeDriver: true }),
-      ]).start();
-    } catch (error) {
-      console.error('Erro ao carregar dados:', error);
-    } finally {
+  const fetchBooks = useCallback(() => {
+    gate.run(async signal => (await api.get<Book[]>('/books', { signal })).data, state => {
+      if (state.status === 'loading') { setLoading(true); setError(null); return; }
       setLoading(false);
       setRefreshing(false);
-    }
-  };
+      if (state.status === 'error') { setError(state.message); return; }
+      setBooks(state.data);
+      setStreakData(calculateStreak(state.data.flatMap(book => (book.sessions ?? []).map(session => session.readAt))));
+      fadeAnim.setValue(1);
+      translateY.setValue(0);
+    });
+  }, [gate, fadeAnim, translateY]);
 
-  useFocusEffect(useCallback(() => { fetchBooks(); }, []));
+  useFocusEffect(useCallback(() => { fetchBooks(); return () => gate.cancel(); }, [fetchBooks, gate]));
 
   const onRefresh = () => { setRefreshing(true); fetchBooks(); };
 
   const getProgress = (currentPage: number, total: number) => {
     if (!total || total <= 0) return { factor: 0, percentage: 0 };
-    const factor = Math.min(currentPage / total, 1);
+    const factor = Math.max(0, Math.min(currentPage / total, 1));
     return { factor, percentage: factor * 100 };
   };
 
@@ -188,6 +192,8 @@ export function HomeScreen() {
       </View>
     );
   }
+
+  if (error) return <View style={styles.loadingScreen}><RequestError message={error} retry={fetchBooks} back={() => void signOut()} backLabel="Sair da conta" /></View>;
 
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom }]}>
@@ -214,7 +220,7 @@ export function HomeScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const { factor, percentage } = getProgress(item.currentPage ?? 0, item.totalPages);
+            const { factor, percentage } = getProgress(item.readingMetrics?.position ?? item.currentPage ?? 0, item.totalPages);
             return (
               <TouchableOpacity
                 style={styles.card}
@@ -233,7 +239,7 @@ export function HomeScreen() {
                   </View>
 
                   <View style={styles.progressMeta}>
-                    <Text style={styles.progressText}>{Math.round(percentage)}% concluído</Text>
+                    <Text style={styles.progressText}>{Math.round(percentage)}% da posição</Text>
                     <StatusBadge status={item.status} />
                   </View>
                 </View>

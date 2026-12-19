@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Alert,
   StatusBar,
   Animated,
   RefreshControl,
@@ -14,6 +13,9 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import api from '../../services/api';
+import { LatestRequest } from '../../services/latestRequest';
+import { RequestError } from '../../../components/RequestError';
+import { ReadingMetrics, displayCivilDate, sessionPages } from '../../services/readingRules';
 import { styles, getCoverGradient, Colors } from './styles';
 
 const { width } = Dimensions.get('window');
@@ -44,6 +46,7 @@ interface BookDetails {
   author: string;
   totalPages: number;
   currentPage: number;
+  readingMetrics: ReadingMetrics;
   status: string;
   coverUrl: string | null;
   sessions: Session[];
@@ -107,7 +110,7 @@ const RingProgressHero = ({ percentage }: { percentage: number }) => {
       </View>
       <View style={styles.ringHeroText}>
         <Text style={styles.ringHeroPct}>{Math.round(percentage)}%</Text>
-        <Text style={styles.ringHeroLabel}>Lido</Text>
+        <Text style={styles.ringHeroLabel}>Posição</Text>
       </View>
     </View>
   );
@@ -161,6 +164,8 @@ export function BookDetailsScreen() {
 
   const [book, setBook] = useState<BookDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const gate = useRef(new LatestRequest<BookDetails>()).current;
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('review');
 
@@ -168,48 +173,22 @@ export function BookDetailsScreen() {
   const translateY = useRef(new Animated.Value(30)).current;
   const contentFade = useRef(new Animated.Value(0)).current;
 
-  const fetchDetails = async () => {
-    try {
-      const response = await api.get(`/books/${id}`);
-      setBook(response.data);
-
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(contentFade, {
-          toValue: 1,
-          duration: 800,
-          delay: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } catch (error) {
-      console.error(error);
-      Alert.alert('Erro', 'Falha ao carregar dados do livro.');
-    } finally {
+  const fetchDetails = useCallback(() => {
+    gate.run(async signal => (await api.get<BookDetails>(`/books/${id}`, { signal })).data, state => {
+      if (state.status === 'loading') { setLoading(true); setError(null); return; }
       setLoading(false);
       setRefreshing(false);
-    }
-  };
+      if (state.status === 'error') { setError(state.message); return; }
+      setBook(state.data);
+      fadeAnim.setValue(1);
+      translateY.setValue(0);
+      contentFade.setValue(1);
+    });
+  }, [id, gate, fadeAnim, translateY, contentFade]);
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchDetails();
-    }, [id])
-  );
+  useFocusEffect(useCallback(() => { fetchDetails(); return () => gate.cancel(); }, [fetchDetails, gate]));
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchDetails();
-  };
+  const onRefresh = () => { setRefreshing(true); fetchDetails(); };
 
   if (loading) {
     return (
@@ -223,9 +202,10 @@ export function BookDetailsScreen() {
     );
   }
 
-  if (!book) return null;
+  if (error || !book) return <View style={[styles.container, { justifyContent: "center" }]}><RequestError message={error ?? "Livro não encontrado."} retry={fetchDetails} back={() => router.back()} /></View>;
 
-  const currentPage = book.currentPage ?? 0;
+  const currentPage = book.readingMetrics?.position ?? Math.min(book.totalPages, book.currentPage ?? 0);
+  const metrics = book.readingMetrics;
   const pagesRemaining = Math.max(book.totalPages - currentPage, 0);
   const percentRead =
     book.totalPages > 0
@@ -290,19 +270,22 @@ export function BookDetailsScreen() {
             <View style={styles.statsRow}>
               <View style={styles.statBox}>
                 <Text style={styles.statBoxValue}>{currentPage}</Text>
-                <Text style={styles.statBoxLabel}>Páginas lidas</Text>
+                <Text style={styles.statBoxLabel}>Posição</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={[styles.statBoxValue, { color: Colors.warning }]}>
                   {pagesRemaining}
                 </Text>
-                <Text style={styles.statBoxLabel}>Faltam</Text>
+                <Text style={styles.statBoxLabel}>Até o fim</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={styles.statBoxValue}>{book.totalPages}</Text>
                 <Text style={styles.statBoxLabel}>Total</Text>
               </View>
             </View>
+            <Text style={{ color: Colors.textSecondary, textAlign: "center", marginTop: 12 }}>
+              {metrics?.pagesRead ?? 0} páginas lidas · {metrics?.uniquePagesRead ?? 0} únicas · {metrics?.unreadPages ?? book.totalPages} não registradas
+            </Text>
           </View>
         </Animated.View>
 
@@ -315,7 +298,7 @@ export function BookDetailsScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/create-session',
-                  params: { bookId: book.id },
+                  params: { bookId: String(book.id), totalPages: String(book.totalPages) },
                 } as any)
               }
               activeOpacity={0.8}
@@ -498,22 +481,15 @@ export function BookDetailsScreen() {
                       <View style={styles.timelineCard}>
                         <View>
                           <Text style={styles.timelineDate}>
-                            {new Date(session.readAt).toLocaleDateString(
-                              'pt-BR',
-                              {
-                                day: 'numeric',
-                                month: 'long',
-                                year: 'numeric',
-                              }
-                            )}
+                            {displayCivilDate(session.readAt)}
                           </Text>
                           <Text style={styles.timelinePages}>
-                            Pág. {session.startPage} até {session.endPage}
+                            Pág. {Math.max(1, session.startPage)} até {session.endPage}
                           </Text>
                         </View>
                         <View style={styles.timelineBadge}>
                           <Text style={styles.timelineBadgeText}>
-                            +{session.endPage - session.startPage} pág.
+                            +{sessionPages(session.startPage, session.endPage, book.totalPages)} pág.
                           </Text>
                         </View>
                       </View>

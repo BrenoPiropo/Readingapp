@@ -14,10 +14,12 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../services/api';
 import { styles } from './styles';
+import { requestError } from '../../services/latestRequest';
+import { parsePage } from '../../services/readingRules';
 import { SessionSubmission } from '../../services/sessionSubmission';
 
 export function CreateSessionScreen() {
-  const { bookId } = useLocalSearchParams();
+  const { bookId, totalPages } = useLocalSearchParams();
   const router = useRouter();
   
   const [startPage, setStartPage] = useState('');
@@ -28,30 +30,30 @@ export function CreateSessionScreen() {
 
   const handleSaveSession = async () => {
     if (saving.current) return;
-    const start = Number(startPage);
-    const end = Number(endPage);
-    if (!startPage.trim() || !endPage.trim() || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < 1) {
-      Alert.alert("Campos vazios", "Preencha as páginas de início e fim.");
+    const start = parsePage(startPage);
+    const end = parsePage(endPage);
+    const total = parsePage(totalPages);
+    const id = parsePage(bookId);
+    if (id === null || total === null) {
+      Alert.alert('Livro inválido', 'Volte aos detalhes e confira o total de páginas.');
       return;
     }
-
-    if (end < start) {
-      Alert.alert("Sequência inválida", "A página final não pode ser menor que a inicial.");
+    if (start === null || end === null || end < start || end > total) {
+      Alert.alert('Intervalo inválido', 'Informe páginas inteiras de 1 a ' + total + ', com a final maior ou igual à inicial.');
       return;
     }
-
     saving.current = true;
     setLoading(true);
     try {
-      const saved = await submission.submit(Number(bookId), start, end,
+      const saved = await submission.submit(id, start, end,
         (payload, key) => api.post('/sessions', payload, { headers: { 'Idempotency-Key': key } }));
       if (!saved) return;
 
       Alert.alert("Sucesso!", "Sessão registrada com sucesso.");
       router.replace('/');
     } catch (error: any) {
-      console.log("Erro detalhado do Backend:", error.response?.data);
-      Alert.alert("Erro ao salvar", "Não foi possível confirmar a sessão. Tente novamente com os mesmos dados.");
+
+      Alert.alert("Erro ao salvar", requestError(error));
     } finally {
       saving.current = false;
       setLoading(false);

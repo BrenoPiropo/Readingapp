@@ -229,11 +229,11 @@ export const SUGGESTED_BOOKS: BookSearchResult[] = [
 ];
 
 // === FUNÇÃO: BUSCAR LIVROS POR TÍTULO/AUTOR ===
-export async function searchBooks(query: string, limit: number = 10): Promise<BookSearchResult[]> {
+export async function searchBooks(query: string, limit: number = 10, signal?: AbortSignal): Promise<BookSearchResult[]> {
   if (!query.trim()) return [];
 
-  try {
     const response = await openLibrary.get('/search.json', {
+      signal,
       params: {
         q: query.trim(),
         limit,
@@ -241,7 +241,8 @@ export async function searchBooks(query: string, limit: number = 10): Promise<Bo
       },
     });
 
-    const docs = response.data?.docs || [];
+    const docs = response.data?.docs;
+    if (!Array.isArray(docs)) throw new Error("Resposta inválida da busca");
 
     return docs.map((doc: any, index: number) => {
       const isbn = doc.isbn?.[0] || null;
@@ -266,10 +267,6 @@ export async function searchBooks(query: string, limit: number = 10): Promise<Bo
         key: doc.key || '',
       };
     });
-  } catch (error) {
-    console.error('Erro na busca Open Library:', error);
-    return [];
-  }
 }
 
 // === FUNÇÃO: VERIFICAR SE A CAPA EXISTE ===

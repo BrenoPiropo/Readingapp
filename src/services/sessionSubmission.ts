@@ -1,3 +1,5 @@
+import { civilToday } from './readingRules';
+
 export interface SessionPayload {
   bookId: number;
   startPage: number;
@@ -18,7 +20,7 @@ export class SessionSubmission {
     if (!this.pending || this.pending.input !== input) {
       this.pending = {
         input,
-        payload: { bookId, startPage, endPage, durationMinutes: 0, readAt: new Date().toISOString().slice(0, 10) },
+        payload: { bookId, startPage, endPage, durationMinutes: 0, readAt: civilToday() },
         key: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2),
       };
     }

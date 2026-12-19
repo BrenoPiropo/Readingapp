@@ -1,4 +1,5 @@
 import api from './api';
+import { civilToday, isCivilDate } from './readingRules';
 
 export interface StreakData {
   currentStreak: number;
@@ -9,11 +10,11 @@ export interface StreakData {
 
 const DAY = 86400000;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-export const getToday = () => new Date().toISOString().slice(0, 10);
+export const getToday = () => civilToday();
 export const getYesterday = () => isoDay(Date.parse(getToday()) - DAY);
 
 export function calculateStreak(dates: string[], today = getToday()): StreakData {
-  const readDates = [...new Set(dates.filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today && Number.isFinite(Date.parse(date))))].sort();
+  const readDates = [...new Set(dates.filter(date => isCivilDate(date) && date <= today))].sort();
   let longestStreak = 0;
   let run = 0;
   let previous = -Infinity;
