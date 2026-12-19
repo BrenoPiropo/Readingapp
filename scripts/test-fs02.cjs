@@ -24,7 +24,7 @@ global.__DEV__ = true;
 process.env.EXPO_PUBLIC_API_URL = 'http://localhost:3000';
 const { resolveApiUrl } = require('../src/services/apiUrl.ts');
 const { default: api, publicApi, setAccessToken, setUnauthorizedHandler } = require('../src/services/api.ts');
-const { authenticate, restoreUser, parseSession } = require('../src/auth/contract.ts');
+const { authenticate, restoreUser, parseSession, revokeSession, passwordByteLength, validNewPassword } = require('../src/auth/contract.ts');
 const { readToken, persistToken } = require('../src/auth/tokenStorage.ts');
 
 const respond = (config, data) => ({ data, status: 200, statusText: 'OK', headers: {}, config });
@@ -97,4 +97,24 @@ test('native token uses SecureStore and logout removes it; web token stays in me
   await persistToken(null);
   assert.equal(await readToken(), null);
   platform = 'android';
+});
+
+test('logout tries server revocation with captured bearer and tolerates offline failure', async () => {
+  publicApi.defaults.adapter = async config => {
+    assert.equal(config.url, '/auth/logout');
+    assert.equal(config.headers.get('Authorization'), 'Bearer logout-token');
+    assert.equal(config.timeout, 4000);
+    return respond(config, undefined);
+  };
+  await revokeSession('logout-token');
+  publicApi.defaults.adapter = async () => { throw new Error('offline'); };
+  await revokeSession('logout-token');
+});
+
+test('registration enforces password policy including unicode UTF-8 byte length', () => {
+  assert.equal(passwordByteLength('á🙂'), 6);
+  assert.ok(validNewPassword('Test123!'));
+  assert.ok(!validNewPassword('short1A'));
+  assert.ok(!validNewPassword('NoDigitsHere'));
+  assert.ok(!validNewPassword('Aa1!' + '🙂'.repeat(18)));
 });

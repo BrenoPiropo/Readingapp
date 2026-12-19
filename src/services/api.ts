@@ -9,6 +9,7 @@ const api = axios.create(config);
 let accessToken: string | null = null;
 let unauthorized: (() => void) | undefined;
 
+export function getAccessToken() { return accessToken; }
 export function setAccessToken(token: string | null) { accessToken = token; }
 export function setUnauthorizedHandler(handler: () => void) { unauthorized = handler; }
 

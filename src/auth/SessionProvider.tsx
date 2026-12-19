@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import axios from 'axios';
-import { setAccessToken, setUnauthorizedHandler } from '../services/api';
-import { authenticate, restoreUser, type AuthUser } from './contract';
+import { getAccessToken, setAccessToken, setUnauthorizedHandler } from '../services/api';
+import { authenticate, restoreUser, revokeSession, type AuthUser } from './contract';
 import { readToken, persistToken } from './tokenStorage';
 
 type SessionState = { user: AuthUser | null; loading: boolean; restoreError: boolean };
@@ -29,11 +29,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setState({ user, loading, restoreError });
   }
   async function signOut() {
+    const token = getAccessToken();
     ++generation.current;
     clearPending.current = true;
     setAccessToken(null);
     publish(null, true);
-    try { await save(null); clearPending.current = false; publish(null); }
+    // Local logout never depends on connectivity. Server revocation is best-effort.
+    const remote = token ? revokeSession(token) : Promise.resolve();
+    try { await save(null); await remote; clearPending.current = false; publish(null); }
     catch { publish(null, false, true); }
   }
   async function retry() {

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSession } from '@/src/auth/SessionProvider';
-import { authError } from '@/src/auth/contract';
+import { authError, validNewPassword, passwordByteLength } from '@/src/auth/contract';
 
 export default function SignIn() {
   const { signIn } = useSession();
@@ -16,8 +16,12 @@ export default function SignIn() {
     if (submitting.current) return;
     setError('');
     if (!email.trim() || !password || (register && !name.trim())) { setError('Preencha todos os campos.'); return; }
-    if (register && (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9\W]/.test(password))) {
-      setError('Use pelo menos 8 caracteres, maiúscula, minúscula e número ou símbolo.'); return;
+    if (passwordByteLength(password) > 72) { setError('A senha excede o limite de 72 bytes.'); return; }
+    if (email.trim().length > 254 || (register && ([...name.trim()].length < 3 || [...name.trim()].length > 255))) {
+      setError('Confira o tamanho do nome e do e-mail.'); return;
+    }
+    if (register && !validNewPassword(password)) {
+      setError('Use pelo menos 8 caracteres, maiúscula, minúscula e número ou símbolo. Máximo de 72 bytes.'); return;
     }
     submitting.current = true;
     setBusy(true);
