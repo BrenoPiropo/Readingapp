@@ -1,280 +1,116 @@
-import React, { useState, useCallback } from 'react';
-import { 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  FlatList, 
-  ActivityIndicator, 
-  Alert,
-  StatusBar,
-  Modal, 
-  ScrollView,
-  TextInput
-} from 'react-native';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import React, { useState,useCallback,useRef } from 'react';
+import { View,Text,TouchableOpacity,FlatList,ActivityIndicator,Alert,StatusBar,Modal,ScrollView,TextInput } from 'react-native';
+import { useLocalSearchParams,useRouter,useFocusEffect } from 'expo-router';
 import api from '../../services/api';
 import { styles } from './styles';
+import { LatestRequest,RequestState } from '../../services/latestRequest';
+import { validateInsight,contentError,CONTENT_MAX,deletionNotice } from '../../services/contentRules';
+import { parsePage } from '../../services/readingRules';
+import { RequestError } from '../../../components/RequestError';
 
-interface Insight {
-  id: number;
-  content: string;
-  createdAt: string;
-  page?: number;
-}
+interface Insight {id:number;content:string;createdAt:string;page?:number|null;sessionId?:number|null;isPublic?:boolean}
+interface BookContext {id:number;totalPages:number;insights:Insight[]}
 
-export function BookInsightsScreen() {
-  const { bookId } = useLocalSearchParams();
-  const router = useRouter();
-  
-  const [insights, setInsights] = useState<Insight[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
+export function BookInsightsScreen(){
+  const {bookId:rawId}=useLocalSearchParams();
+  const bookId=parsePage(rawId);
+  const router=useRouter();
+  const [state,setState]=useState<RequestState<BookContext>>({status:'loading'});
+  const [selectedInsight,setSelectedInsight]=useState<Insight|null>(null);
+  const [isEditing,setIsEditing]=useState(false);
+  const [editedContent,setEditedContent]=useState('');
+  const [editedPage,setEditedPage]=useState('');
+  const [actionLoading,setActionLoading]=useState(false);
+  const busy=useRef(false);
+  const gate=useRef(new LatestRequest<BookContext>()).current;
+  const fetchInsights=useCallback(()=>{
+    if(bookId===null){setState({status:'error',message:'Livro inválido.'});return;}
+    gate.run(async signal=>(await api.get<BookContext>('/books/'+bookId,{signal})).data,setState);
+  },[bookId,gate]);
+  useFocusEffect(useCallback(()=>{fetchInsights();return()=>gate.cancel();},[fetchInsights,gate]));
 
-  // Estados do Modal
-  const [modalVisible, setModalVisible] = useState(false);
-  const [selectedInsight, setSelectedInsight] = useState<Insight | null>(null);
-
-  // Estados de Edição
-  const [isEditing, setIsEditing] = useState(false);
-  const [editedContent, setEditedContent] = useState('');
-
-  const fetchInsights = async () => {
-    try {
-      const response = await api.get(`/books/${bookId}`);
-      const reversedInsights = response.data.insights ? [...response.data.insights].reverse() : [];
-      setInsights(reversedInsights);
-    } catch (error) {
-      console.error(error);
-      Alert.alert("Erro", "Falha ao carregar os insights.");
-    } finally {
-      setLoading(false);
-    }
+  const open=(insight:Insight)=>{
+    setSelectedInsight(insight);setEditedContent(insight.content);
+    setEditedPage(insight.page==null?'':String(insight.page));setIsEditing(false);
   };
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchInsights();
-    }, [bookId])
-  );
-
-  // ================= FUNÇÕES DO MODAL =================
-  const handleOpenInsight = (insight: Insight) => {
-    setSelectedInsight(insight);
-    setEditedContent(insight.content); // Prepara o texto para uma possível edição
-    setIsEditing(false);
-    setModalVisible(true);
-  };
-
-  const handleCloseModal = () => {
-    if (isEditing) {
-      Alert.alert("Cancelar", "Deseja descartar as alterações?", [
-        { text: "Não", style: "cancel" },
-        { text: "Sim", style: "destructive", onPress: () => forceClose() }
-      ]);
-    } else {
-      forceClose();
-    }
-  };
-
-  const forceClose = () => {
-    setModalVisible(false);
-    setSelectedInsight(null);
+  const close=()=>{setSelectedInsight(null);setIsEditing(false);};
+  const cancelEdit=()=>{
+    if(selectedInsight){setEditedContent(selectedInsight.content);setEditedPage(selectedInsight.page==null?'':String(selectedInsight.page));}
     setIsEditing(false);
   };
-
-  // ================= DELETAR =================
-  const handleDeleteInsight = () => {
-    Alert.alert("Excluir Insight", "Tem certeza que deseja apagar esta anotação para sempre?", [
-      { text: "Cancelar", style: "cancel" },
-      { 
-        text: "Excluir", 
-        style: "destructive", 
-        onPress: async () => {
-          setActionLoading(true);
-          try {
-            await api.delete(`/insights/${selectedInsight?.id}`);
-            forceClose();
-            fetchInsights(); // Atualiza a lista
-          } catch (error) {
-            Alert.alert("Erro", "Não foi possível excluir a anotação.");
-          } finally {
-            setActionLoading(false);
-          }
-        }
-      }
-    ]);
+  const handleClose=()=>{
+    if(busy.current)return;
+    if(isEditing)Alert.alert('Descartar alterações?','As alterações ainda não foram salvas.',[{text:'Continuar editando',style:'cancel'},{text:'Descartar',style:'destructive',onPress:close}]);
+    else close();
+  };
+  const run=async(action:()=>Promise<unknown>)=>{
+    if(busy.current)return;
+    busy.current=true;setActionLoading(true);
+    try{await action();close();fetchInsights();}
+    catch(error){Alert.alert('Erro na operação',contentError(error));}
+    finally{busy.current=false;setActionLoading(false);}
+  };
+  const save=()=>{
+    if(state.status!=='success'||!selectedInsight||busy.current)return;
+    let fields;
+    try{fields=validateInsight(editedContent,editedPage,state.data.totalPages);}catch(e){Alert.alert('Aviso',(e as Error).message);return;}
+    const id=selectedInsight.id;
+    void run(()=>api.patch('/insights/'+id,fields));
+  };
+  const remove=()=>{
+    if(!selectedInsight||busy.current)return;
+    const id=selectedInsight.id;
+    const {title,message}=deletionNotice('insight');
+    Alert.alert(title,message,[{text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>void run(()=>api.delete('/insights/'+id))}]);
   };
 
-  // ================= SALVAR EDIÇÃO =================
-  const handleSaveEdit = async () => {
-    if (editedContent.trim().length < 3) {
-      Alert.alert("Aviso", "A anotação deve ter pelo menos 3 caracteres.");
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      // Supondo que a sua rota de atualização do NestJS seja PATCH /insights/:id
-      await api.patch(`/insights/${selectedInsight?.id}`, {
-        content: editedContent.trim()
-      });
-      
-      // Atualiza o estado local para refletir no modal imediatamente
-      if (selectedInsight) {
-        setSelectedInsight({ ...selectedInsight, content: editedContent.trim() });
-      }
-      
-      setIsEditing(false);
-      fetchInsights(); // Atualiza a lista de fundo
-    } catch (error) {
-      Alert.alert("Erro", "Não foi possível salvar as alterações.");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <View style={styles.loadingCenter}>
-        <ActivityIndicator size="large" color="#38BDF8" />
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0B0F1A" />
-      
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={{ padding: 8 }}>
-          <Text style={styles.backText}>← Voltar</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Todos os Insights</Text>
-        <View style={{ width: 40 }} />
-      </View>
-
-      {/* Lista de Insights */}
-      <FlatList
-        data={insights}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <TouchableOpacity 
-            style={styles.insightCard} 
-            activeOpacity={0.7}
-            onPress={() => handleOpenInsight(item)}
-          >
-            <View style={styles.insightIndicator} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.insightContent} numberOfLines={3}>
-                "{item.content}"
-              </Text>
-              <View style={styles.insightFooter}>
-                <Text style={styles.insightDate}>
-                  {item.createdAt ? new Date(item.createdAt).toLocaleDateString('pt-BR') : ''}
-                </Text>
-                {item.page && (
-                  <Text style={styles.insightPage}>Pág. {item.page}</Text>
-                )}
-              </View>
-            </View>
-          </TouchableOpacity>
-        )}
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>Você não tem nenhum insight registrado.</Text>
-        }
-      />
-
-      {/* ================= MODAL DO INSIGHT ================= */}
-      <Modal
-        animationType="fade"
-        transparent={true}
-        visible={modalVisible}
-        onRequestClose={handleCloseModal}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {isEditing ? "Editar Anotação" : "Detalhe da Anotação"}
-              </Text>
-              <TouchableOpacity onPress={handleCloseModal} disabled={actionLoading}>
-                <Text style={styles.closeIcon}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              {isEditing ? (
-                <TextInput
-                  style={styles.editInput}
-                  multiline
-                  autoFocus
-                  value={editedContent}
-                  onChangeText={setEditedContent}
-                />
-              ) : (
-                <Text style={styles.modalText}>"{selectedInsight?.content}"</Text>
-              )}
-            </ScrollView>
-
-            <View style={styles.modalFooter}>
-              <Text style={styles.modalDate}>
-                {selectedInsight?.createdAt ? new Date(selectedInsight.createdAt).toLocaleDateString('pt-BR') : ''}
-              </Text>
-              {selectedInsight?.page && (
-                <Text style={styles.insightPage}>Pág. {selectedInsight.page}</Text>
-              )}
-            </View>
-
-            {/* BARRA DE AÇÕES (BOTOES MUDAM SE ESTIVER EDITANDO) */}
-            <View style={styles.actionButtonsContainer}>
-              {isEditing ? (
-                <>
-                  <TouchableOpacity 
-                    style={[styles.actionBtn, styles.cancelBtn]} 
-                    onPress={() => setIsEditing(false)}
-                    disabled={actionLoading}
-                  >
-                    <Text style={styles.cancelBtnText}>Cancelar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity 
-                    style={[styles.actionBtn, styles.saveBtn]} 
-                    onPress={handleSaveEdit}
-                    disabled={actionLoading}
-                  >
-                    {actionLoading ? (
-                      <ActivityIndicator color="#FFF" size="small" />
-                    ) : (
-                      <Text style={styles.saveBtnText}>Salvar</Text>
-                    )}
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <>
-                  <TouchableOpacity 
-                    style={[styles.actionBtn, styles.deleteBtn]} 
-                    onPress={handleDeleteInsight}
-                    disabled={actionLoading}
-                  >
-                    <Text style={styles.deleteBtnText}>Excluir</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity 
-                    style={[styles.actionBtn, styles.editBtn]} 
-                    onPress={() => setIsEditing(true)}
-                    disabled={actionLoading}
-                  >
-                    <Text style={styles.editBtnText}>Editar</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
-
-          </View>
-        </View>
-      </Modal>
+  return <View style={styles.container}>
+    <StatusBar barStyle="light-content" backgroundColor="#0B0F1A"/>
+    <View style={styles.header}>
+      <TouchableOpacity onPress={()=>router.back()} style={{padding:8}}><Text style={styles.backText}>Voltar</Text></TouchableOpacity>
+      <Text style={styles.headerTitle}>Todos os Insights</Text><View style={{width:40}}/>
     </View>
-  );
+    {state.status==='loading'&&<View style={styles.loadingCenter}><ActivityIndicator size="large" color="#38BDF8"/></View>}
+    {state.status==='error'&&<RequestError message={state.message} retry={fetchInsights}/>}
+    {state.status==='success'&&<FlatList data={[...(state.data.insights??[])].reverse()} keyExtractor={item=>String(item.id)} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}
+      ListEmptyComponent={<Text style={styles.emptyText}>Você não tem nenhum insight registrado.</Text>}
+      renderItem={({item})=><TouchableOpacity accessibilityRole="button" accessibilityLabel="Abrir anotação para editar ou excluir" style={styles.insightCard} activeOpacity={0.7} onPress={()=>open(item)}>
+        <View style={styles.insightIndicator}/><View style={{flex:1}}>
+          <Text style={styles.insightContent} numberOfLines={3}>{item.content}</Text>
+          <View style={styles.insightFooter}><Text style={styles.insightDate}>{item.createdAt?new Date(item.createdAt).toLocaleDateString('pt-BR'):''}</Text>
+            {item.page!=null&&<Text style={styles.insightPage}>Pág. {item.page}</Text>}
+          </View>
+          <Text style={{color:'#7DD3FC',marginTop:6}}>Editar ou excluir</Text>
+        </View>
+      </TouchableOpacity>}/>}
+    <Modal animationType="fade" transparent visible={selectedInsight!==null} onRequestClose={handleClose}>
+      <View style={styles.modalOverlay}><View style={styles.modalContent}>
+        <View style={styles.modalHeader}>
+          <Text style={styles.modalTitle}>{isEditing?'Editar anotação':'Detalhe da anotação'}</Text>
+          <TouchableOpacity accessibilityLabel="Fechar" onPress={handleClose} disabled={actionLoading}><Text style={styles.closeIcon}>×</Text></TouchableOpacity>
+        </View>
+        <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
+          {isEditing?<View>
+            <Text style={{color:'#CBD5E1',marginBottom:5}}>Página de referência (opcional)</Text>
+            <TextInput accessibilityLabel="Página de referência" style={[styles.editInput,{minHeight:42,marginBottom:10}]} keyboardType="numeric" value={editedPage} onChangeText={setEditedPage} editable={!actionLoading}/>
+            <Text style={{color:'#CBD5E1',marginBottom:5}}>Anotação</Text>
+            <TextInput accessibilityLabel="Anotação" style={styles.editInput} multiline value={editedContent} onChangeText={setEditedContent} editable={!actionLoading} maxLength={CONTENT_MAX*2}/>
+            {selectedInsight?.isPublic&&<Text style={{color:'#94A3B8',marginTop:8}}>Ao editar, a anotação volta a ser privada.</Text>}
+          </View>:<Text style={styles.modalText}>{selectedInsight?.content}</Text>}
+        </ScrollView>
+        <View style={styles.modalFooter}><Text style={styles.modalDate}>{selectedInsight?.createdAt?new Date(selectedInsight.createdAt).toLocaleDateString('pt-BR'):''}</Text>
+          {selectedInsight?.page!=null&&<Text style={styles.insightPage}>Pág. {selectedInsight.page}</Text>}
+        </View>
+        <View style={styles.actionButtonsContainer}>
+          {isEditing?<>
+            <TouchableOpacity style={[styles.actionBtn,styles.cancelBtn]} disabled={actionLoading} onPress={cancelEdit}><Text style={styles.cancelBtnText}>Cancelar</Text></TouchableOpacity>
+            <TouchableOpacity style={[styles.actionBtn,styles.saveBtn]} disabled={actionLoading} onPress={save}>{actionLoading?<ActivityIndicator color="#FFF"/>:<Text style={styles.saveBtnText}>Salvar</Text>}</TouchableOpacity>
+          </>:<>
+            <TouchableOpacity style={[styles.actionBtn,styles.deleteBtn]} disabled={actionLoading} onPress={remove}><Text style={styles.deleteBtnText}>Excluir</Text></TouchableOpacity>
+            <TouchableOpacity style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={()=>setIsEditing(true)}><Text style={styles.editBtnText}>Editar</Text></TouchableOpacity>
+          </>}
+        </View>
+      </View></View>
+    </Modal>
+  </View>;
 }

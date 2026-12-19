@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
+  Alert,
   Text,
   TouchableOpacity,
   ScrollView,
@@ -14,6 +15,7 @@ import {
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import api from '../../services/api';
 import { LatestRequest } from '../../services/latestRequest';
+import { contentError, deletionNotice } from '../../services/contentRules';
 import { RequestError } from '../../../components/RequestError';
 import { ReadingMetrics, displayCivilDate, sessionPages } from '../../services/readingRules';
 import { styles, getCoverGradient, Colors } from './styles';
@@ -167,6 +169,8 @@ export function BookDetailsScreen() {
   const [error, setError] = useState<string | null>(null);
   const gate = useRef(new LatestRequest<BookDetails>()).current;
   const [refreshing, setRefreshing] = useState(false);
+  const deleting = useRef(false);
+  const [deletingData, setDeletingData] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('review');
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -203,6 +207,21 @@ export function BookDetailsScreen() {
   }
 
   if (error || !book) return <View style={[styles.container, { justifyContent: "center" }]}><RequestError message={error ?? "Livro não encontrado."} retry={fetchDetails} back={() => router.back()} /></View>;
+
+  const deleteWithConfirmation = (path: string, kind: 'book'|'session'|'review', exit=false) => {
+    const {title,message}=deletionNotice(kind);
+    if (deleting.current) return;
+    Alert.alert(title, message, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', style: 'destructive', onPress: async () => {
+        if (deleting.current) return;
+        deleting.current=true;setDeletingData(true);
+        try { await api.delete(path); if(exit)router.back();else fetchDetails(); }
+        catch(error){Alert.alert('Erro ao excluir',contentError(error));}
+        finally{deleting.current=false;setDeletingData(false);}
+      } },
+    ]);
+  };
 
   const currentPage = book.readingMetrics?.position ?? Math.min(book.totalPages, book.currentPage ?? 0);
   const metrics = book.readingMetrics;
@@ -312,18 +331,7 @@ export function BookDetailsScreen() {
             <TouchableOpacity
               style={styles.actionPill}
               onPress={() => {
-                const currentSessionId =
-                  book.sessions && book.sessions.length > 0
-                    ? book.sessions[book.sessions.length - 1].id
-                    : undefined;
-
-                router.push({
-                  pathname: '/create-insight',
-                  params: {
-                    bookId: book.id,
-                    ...(currentSessionId ? { sessionId: currentSessionId } : {}),
-                  },
-                } as any);
+                router.push({ pathname: '/create-insight', params: { bookId: String(book.id) } } as any);
               }}
               activeOpacity={0.8}
             >
@@ -336,7 +344,7 @@ export function BookDetailsScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/create-review',
-                  params: { bookId: book.id },
+                  params: { bookId: String(book.id) },
                 } as any)
               }
               activeOpacity={0.8}
@@ -381,6 +389,9 @@ export function BookDetailsScreen() {
                   <Text style={styles.reviewQuote}>"</Text>
                   <StarRating rating={book.review.rating} />
                   <Text style={styles.reviewComment}>{book.review.content}</Text>
+                  <TouchableOpacity accessibilityRole="button" disabled={deletingData} onPress={()=>deleteWithConfirmation('/reviews/'+book.review!.id,'review')}>
+                    <Text style={{color:'#FCA5A5',marginTop:12}}>Excluir resenha</Text>
+                  </TouchableOpacity>
                 </View>
               ) : (
                 <View style={styles.emptyContainer}>
@@ -427,7 +438,7 @@ export function BookDetailsScreen() {
                       </View>
                     ))}
 
-                  {book.insights.length > 3 && (
+                  {book.insights.length > 0 && (
                     <TouchableOpacity
                       style={styles.seeAllButton}
                       onPress={() =>
@@ -438,7 +449,7 @@ export function BookDetailsScreen() {
                       }
                     >
                       <Text style={styles.seeAllText}>
-                        Ver todos os {book.insights.length} insights →
+                        Gerenciar {book.insights.length} {book.insights.length === 1 ? "insight" : "insights"} →
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -463,17 +474,7 @@ export function BookDetailsScreen() {
               {book.sessions?.length > 0 ? (
                 <View style={styles.timeline}>
                   <View style={styles.timelineLine} />
-                  <View
-                    style={[
-                      styles.timelineLineFill,
-                      {
-                        height:
-                          book.sessions.length > 1
-                            ? (book.sessions.length - 1) * 78 + 16
-                            : 0,
-                      },
-                    ]}
-                  />
+                  <View style={[styles.timelineLineFill, { bottom: 8 }]} />
 
                   {[...book.sessions].reverse().map((session) => (
                     <View key={session.id} style={styles.timelineItem}>
@@ -487,10 +488,18 @@ export function BookDetailsScreen() {
                             Pág. {Math.max(1, session.startPage)} até {session.endPage}
                           </Text>
                         </View>
+                        <View style={{alignItems:"flex-end",gap:6}}>
                         <View style={styles.timelineBadge}>
                           <Text style={styles.timelineBadgeText}>
                             +{sessionPages(session.startPage, session.endPage, book.totalPages)} pág.
                           </Text>
+                        </View>
+                          <TouchableOpacity accessibilityRole="button" onPress={()=>router.push({pathname:'/create-insight',params:{bookId:String(book.id),sessionId:String(session.id)}} as any)}>
+                            <Text style={{color:'#7DD3FC',fontSize:12}}>Anotar</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity accessibilityRole="button" disabled={deletingData} onPress={()=>deleteWithConfirmation('/sessions/'+session.id,'session')}>
+                            <Text style={{color:'#FCA5A5',fontSize:12}}>Excluir sessão</Text>
+                          </TouchableOpacity>
                         </View>
                       </View>
                     </View>
@@ -510,6 +519,9 @@ export function BookDetailsScreen() {
             </View>
           )}
 
+          <TouchableOpacity accessibilityRole="button" disabled={deletingData} style={{padding:14,alignItems:'center',marginTop:24,borderWidth:1,borderColor:'#7F1D1D',borderRadius:12}} onPress={()=>deleteWithConfirmation('/books/'+book.id,'book',true)}>
+            <Text style={{color:'#FCA5A5',fontWeight:'600'}}>Excluir livro</Text>
+          </TouchableOpacity>
           <View style={{ height: 40 }} />
         </Animated.View>
       </ScrollView>
