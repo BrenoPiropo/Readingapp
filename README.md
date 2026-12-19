@@ -64,3 +64,19 @@ A branch de trabalho usa o backend NestJS com prefixo obrigatório /api. A API e
 9. Não usar banco de produção na homologação.
 
 A execução dos testes de cliente em Node simula APIs nativas e transporte; não substitui a validação em Android/iOS. O backend possui teste HTTP do contrato e smoke de integração para MySQL descartável em CI.
+
+## Push (FS-17/18)
+
+O fluxo de sessao esta integrado a um adaptador nativo opcional. O adaptador padrao nao registra tokens; isso preserva o build anterior e o lockfile enquanto a dependencia nativa nao esta instalada.
+
+Em uma maquina conectada, execute:
+
+    npm run enable:push
+
+O script executa `npx expo install expo-notifications expo-crypto`, atualiza o plugin no app.json e ativa o adaptador Expo somente apos o sucesso da instalacao. Em caso de falha preserva package.json, package-lock.json e adaptador original. Configure o EAS project ID (`EXPO_PUBLIC_EAS_PROJECT_ID` ou extra.eas.projectId), credenciais FCM/APNs e gere um development build nativo. Nao envie push de teste a dispositivos reais sem intencao expressa.
+
+O segredo aleatorio por instalacao e guardado no SecureStore e separado do JWT; a rotacao de token usa o mesmo segredo. Registro e revogacao sao serializados, com protecao contra resultados tardios apos logout. A revogacao por segredo da instalacao funciona inclusive com JWT expirado. Logout offline limpa o armazenamento local, mas a revogacao remota depende da conexao. Na proxima abertura sem sessao tenta revogar novamente.
+
+A rotina usa o fuso do dispositivo no registro. O servidor aceita a vinculacao de push durante ate 30 dias, independentemente da expiracao de 1 hora do JWT, para permitir lembretes de inatividade; logout online, troca de credenciais e revogacao invalidam o vinculo. A mensagem do push e generica para reduzir exposicao se o provedor entregar um push ja aceito depois de um logout.
+
+Nesta sessao o registro npm ficou inacessivel (ENOTFOUND), logo nao houve instalacao dos modulos Expo, build nativo nem teste real. Testes de logica usam adaptador e transporte simulados.

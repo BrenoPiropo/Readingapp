@@ -1,0 +1,40 @@
+import * as Notifications from 'expo-notifications';
+import * as Crypto from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
+import { AppState,Platform } from 'react-native';
+import { apiBaseUrl } from '../services/api';
+export type NativePush = {
+  getExistingKey():Promise<string|null>;
+  getOrCreateKey():Promise<string|null>;
+  getToken():Promise<{token:string;platform:'android'|'ios';timeZone?:string}|null>;
+  subscribe(refresh:()=>void):()=>void;
+};
+const storageKey='readingapp.push.'+apiBaseUrl.replace(/[^a-zA-Z0-9._-]/g,c=>'_'+c.charCodeAt(0).toString(16)+'_');
+const supported=Platform.OS==='android'||Platform.OS==='ios';
+let asked=false;
+async function getExistingKey(){return supported?SecureStore.getItemAsync(storageKey):null;}
+async function getOrCreateKey(){
+  if(!supported)return null;
+  const current=await getExistingKey();if(current)return current;
+  const bytes=await Crypto.getRandomBytesAsync(32),key=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  await SecureStore.setItemAsync(storageKey,key);return key;
+}
+async function getToken(){
+  if(!supported)return null;
+  const projectId=process.env.EXPO_PUBLIC_EAS_PROJECT_ID||Constants.easConfig?.projectId||Constants.expoConfig?.extra?.eas?.projectId;
+  if(!projectId)return null;
+  if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('readingapp',{name:'ReadingApp',importance:Notifications.AndroidImportance.DEFAULT});
+  let permission=await Notifications.getPermissionsAsync();
+  if(!permission.granted&&permission.canAskAgain&&!asked){asked=true;permission=await Notifications.requestPermissionsAsync();}
+  if(!permission.granted)return null;
+  const token=(await Notifications.getExpoPushTokenAsync({projectId})).data;
+  return {token,platform:Platform.OS as 'android'|'ios',timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone};
+}
+function subscribe(refresh:()=>void){
+  if(!supported)return ()=>{};
+  const state=AppState.addEventListener('change',s=>{if(s==='active')refresh();});
+  const token=Notifications.addPushTokenListener(()=>refresh());
+  return ()=>{state.remove();token.remove();};
+}
+export const nativePush:NativePush={getExistingKey,getOrCreateKey,getToken,subscribe};

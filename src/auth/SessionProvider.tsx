@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type PropsWithC
 import axios from 'axios';
 import { getAccessToken, setAccessToken, setUnauthorizedHandler } from '../services/api';
 import { authenticate, restoreUser, revokeSession, type AuthUser } from './contract';
+import { pushLifecycle } from './pushLifecycle';
 import { readToken, persistToken } from './tokenStorage';
 
 type SessionState = { user: AuthUser | null; loading: boolean; restoreError: boolean };
@@ -33,6 +34,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     ++generation.current;
     clearPending.current = true;
     setAccessToken(null);
+    void pushLifecycle.stop();
     publish(null, true);
     // Local logout never depends on connectivity. Server revocation is best-effort.
     const remote = token ? revokeSession(token) : Promise.resolve();
@@ -47,11 +49,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
     try {
       const token = await readToken();
       if (epoch !== generation.current) return;
-      if (!token) { publish(null); return; }
+      if (!token) { void pushLifecycle.stop(); publish(null); return; }
       const user = await restoreUser(token);
       if (epoch !== generation.current) return;
       setAccessToken(token);
       publish(user);
+      pushLifecycle.start(token);
     } catch (error) {
       if (epoch !== generation.current) return;
       if (axios.isAxiosError(error) && error.response?.status === 401) await signOut();
@@ -66,6 +69,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     if (epoch !== generation.current) return;
     setAccessToken(session.access_token);
     publish(session.user);
+    pushLifecycle.start(session.access_token);
   }
   const initial = useRef(false);
   useEffect(() => {
