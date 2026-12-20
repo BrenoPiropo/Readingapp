@@ -1,3 +1,5 @@
+import { DarkTheme, ThemeProvider } from '@react-navigation/native';
+import { palette } from '@/src/theme/tokens';
 import { Stack } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -16,12 +18,13 @@ function Navigation() {
     </SafeAreaView>
   );
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <ThemeProvider value={{...DarkTheme, colors:{...DarkTheme.colors, background:palette.background, card:palette.surface, text:palette.text, border:palette.border, primary:palette.accent}}}>
+    <Stack screenOptions={{ headerShown: false, contentStyle:{backgroundColor:palette.background} }}>
       <Stack.Protected guard={!user}><Stack.Screen name="sign-in" /></Stack.Protected>
       <Stack.Protected guard={!!user}><Stack.Screen name="(private)" /></Stack.Protected>
-    </Stack>
+    </Stack></ThemeProvider>
   );
 }
 export default function RootLayout() {
-  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><SessionProvider><Navigation /></SessionProvider></SafeAreaProvider></GestureHandlerRootView>;
+  return <GestureHandlerRootView style={{ flex: 1, backgroundColor:palette.background }}><SafeAreaProvider><SessionProvider><Navigation /></SessionProvider></SafeAreaProvider></GestureHandlerRootView>;
 }

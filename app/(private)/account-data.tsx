@@ -24,9 +24,10 @@ export default function AccountDataScreen(){
  return <SafeAreaView style={styles.screen}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
  {button('Voltar',()=>backOrReplace(router))}
  <Text accessibilityRole="header" style={styles.title}>Privacidade e meus dados</Text>
- <Text style={styles.text}>Suas anotacoes e resenhas sao privadas ate voce escolher publica-las. A exportacao inclui seus registros confirmados no servidor.</Text>
+ <Text style={styles.text}>Suas anotações e resenhas são privadas. A exportação inclui seus registros confirmados no servidor.</Text>
  {items.length>0&&<Text style={styles.text}>Ha registros pendentes neste dispositivo que ainda nao fazem parte da exportacao.</Text>}
- {button('Compartilhar exportacao JSON',exportData)}
+ {button('Ler aviso de privacidade',()=>router.push('/privacy-policy' as import("expo-router").Href))}
+ {button('Compartilhar exportação JSON',exportData)}
  <View style={styles.card}><Text accessibilityRole="header" style={styles.title}>Excluir conta</Text><Text style={styles.text}>Confirme a senha atual. Lideres precisam resolver a lideranca dos clubes antes de excluir.</Text>
  <TextInput accessibilityLabel="Senha atual" secureTextEntry autoCapitalize="none" autoComplete="current-password" value={password} editable={!busy} onChangeText={setPassword} placeholder="Senha atual" placeholderTextColor={palette.muted} style={styles.input}/>
  {button('Excluir minha conta',remove,true,!password)}

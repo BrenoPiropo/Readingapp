@@ -1,3 +1,4 @@
+import { socialEnabled } from '@/src/features/social/scope';
 import { SyncProvider } from '@/src/offline/SyncProvider';
 import { Stack } from 'expo-router';
 import { palette } from '@/src/theme/tokens';
@@ -13,8 +14,15 @@ export default function PrivateLayout(){
     <Stack.Screen name="book-insights"/>
     <Stack.Screen name="create-review"/>
   <Stack.Screen name="sync"/>
-    <Stack.Screen name="feed"/>
+    <Stack.Protected guard={socialEnabled}>
+      <Stack.Screen name="feed"/>
+      <Stack.Screen name="clubs"/>
+      <Stack.Screen name="club/[id]/index"/>
+      <Stack.Screen name="club/[id]/messages"/>
+      <Stack.Screen name="leaderboard"/>
+    </Stack.Protected>
     <Stack.Screen name="xp"/>
     <Stack.Screen name="account-data"/>
+    <Stack.Screen name="leadership"/>
   </Stack></SyncProvider>;
 }

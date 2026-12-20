@@ -1,5 +1,5 @@
 import type {HistorySession} from '../services/historyPresentation';
-type BookMeta={id:number;totalPages:number};
+type BookMeta={id:number;totalPages:number;title?:string};
 const books=new Map<string,BookMeta>(),sessions=new Map<string,HistorySession>();
 const key=(userId:number,bookId:number)=>userId+':'+bookId;
 export function rememberBook(userId:number,book:BookMeta){books.set(key(userId,book.id),book);}

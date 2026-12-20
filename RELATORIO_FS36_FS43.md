@@ -1,0 +1,9 @@
+# FS-37 a FS-42 — mobile
+
+- Recuperação e verificação de e-mail pelo login: solicitar código por e-mail e colar o código no app. Depende da configuração real do gateway no backend.
+- Sessões: renovação concorrente com uma única requisição, retry de 401 apenas na mesma sessão, armazenamento nativo protegido. Sessão offline pode abrir por até 24h após autenticação verificada; 401 confirmado exige login. Web mantém segredos em memória, não em localStorage.
+- Fila offline: gravação antes de enviar, lock curto, snapshot de envio e confirmação individual, backoff exponencial até cinco minutos, erros definitivos preservados para revisão. Chave idempotente original preservada.
+- Proteção: SecureStore nativo, migração do outbox AsyncStorage depois da gravação e verificação, manifesto de chunks para recuperar a última escrita completa. Cache protegido por ambiente e conta, TTL de sete dias, limite de 24 entradas/70 mil caracteres; primeira página da estante, resumo e primeira página de histórico sem filtro, sem edição offline genérica. Download cache somente após resposta autenticada; não usar fallback em 401/403/404. Expiração e limpeza sob demanda. Web cache em memória.
+- Na exclusão de conta, purga da fila e cache atuais. Logout preserva fila pendente protegida para o mesmo usuário; nenhum item visível para outra conta. Restam teste em Android real, desempenho do SecureStore, crash durante escrita/migração, limpeza de chunks órfãos e reteste completo do modo avião. Os caches de capa do expo-image não incluem anotações nem dados da fila.
+- Perfil > Liderança de clubes permite transferir para outro membro com confirmação e recarrega os clubes. Backend autoriza de forma independente.
+- Push: npm run enable:push (dependências oficiais indisponíveis neste ambiente), configurar EAS/FCM e reconstruir. Adapter permanece inativo até dependências e credenciais disponíveis. Não usar Expo Go como prova de push.

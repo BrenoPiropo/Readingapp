@@ -1,3 +1,4 @@
+import {Header,Skeleton,ui} from '@/components/ui';
 import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, StyleSheet,KeyboardAvoidingView,Platform } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
@@ -17,7 +18,6 @@ export function EditBookScreen(){
   const params=useLocalSearchParams();
   const id=parsePage(params.id);
   const router=useRouter();
-  const insets=useSafeAreaInsets();
   const [state,setState]=useState<RequestState<ExistingBook>>({status:'loading'});
   const gate=useRef(new LatestRequest<ExistingBook>()).current;
   const load=useCallback(()=>{
@@ -26,8 +26,8 @@ export function EditBookScreen(){
   },[id,gate]);
   useFocusEffect(useCallback(()=>{load();return()=>gate.cancel();},[load,gate]));
   return <SafeAreaView style={styles.screen}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}><ScrollView contentContainerStyle={{padding:20}} keyboardShouldPersistTaps="handled">
-    <View style={styles.header}><TouchableOpacity accessibilityRole="button" style={{minHeight:48,justifyContent:"center"}} onPress={()=>backOrReplace(router,id!==null?bookRoute(id):'/')}><Text style={styles.back}>Voltar</Text></TouchableOpacity><Text style={styles.title}>Editar livro</Text></View>
-    {state.status==='loading'&&<ActivityIndicator color="#38BDF8"/>}
+    <View style={{marginBottom:20}}><Header title="Editar livro" onBack={()=>backOrReplace(router,id!==null?bookRoute(id):"/")}/></View>
+    {state.status==='loading'&&<Skeleton rows={3}/>}
     {state.status==='error'&&<RequestError message={state.message} retry={load}/>}
     {state.status==='success'&&<BookForm key={state.data.id} initial={{
       title:state.data.title,author:state.data.author,totalPages:state.data.totalPages>0?String(state.data.totalPages):'',

@@ -1,0 +1,107 @@
+appId: com.brenopiropo.readingapp
+---
+- launchApp:
+    clearState: true
+- tapOn: "E-mail"
+- inputText: ${EMAIL}
+- tapOn: "Senha"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Entrar"
+- extendedWaitUntil:
+    visible: "Minha estante"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Adicionar"
+    direction: DOWN
+- tapOn: "Adicionar"
+- tapOn: "Cadastrar livro manualmente"
+- tapOn: "Título"
+- inputText: "MVP-QA-${RUN_ID}"
+- tapOn: "Autor"
+- inputText: "QA Teste"
+- tapOn: "Total de páginas (confirme sua edição)"
+- inputText: "120"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Adicionar à estante"
+    direction: DOWN
+- tapOn: "Adicionar à estante"
+- extendedWaitUntil:
+    visible: ".*MVP-QA-${RUN_ID}.*"
+    timeout: 30000
+- tapOn: ".*MVP-QA-${RUN_ID}.*"
+- assertVisible: "Meu livro"
+- tapOn: "Opções"
+- tapOn: "Editar livro"
+- tapOn: "Autor"
+- eraseText: 20
+- inputText: "QA Editado"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Salvar alterações"
+    direction: DOWN
+- tapOn: "Salvar alterações"
+- extendedWaitUntil:
+    visible: "QA Editado"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Registrar leitura"
+    direction: DOWN
+- tapOn: "Registrar leitura"
+- tapOn: "Página inicial"
+- eraseText: 8
+- inputText: "1"
+- tapOn: "Página final"
+- eraseText: 8
+- inputText: "9"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "save-reading-session"
+    direction: DOWN
+- tapOn:
+    id: "save-reading-session"
+- extendedWaitUntil:
+    visible: ".*9 de 120 páginas.*"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Nova anotação"
+    direction: DOWN
+- tapOn: "Nova anotação"
+- tapOn: "Sua anotação"
+- inputText: "Anotacao de homologacao descartavel."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Salvar anotação"
+    direction: DOWN
+- tapOn: "Salvar anotação"
+- extendedWaitUntil:
+    visible: "Anotacao de homologacao descartavel."
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Avaliar livro"
+    direction: UP
+- tapOn: "Avaliar livro"
+- tapOn: "5 estrelas"
+- tapOn: "Resenha"
+- inputText: "Resenha de homologacao descartavel e privada."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Salvar resenha"
+    direction: DOWN
+- tapOn: "Salvar resenha"
+- extendedWaitUntil:
+    visible: "Resenha de homologacao descartavel e privada."
+    timeout: 30000
+- assertNotVisible: "Publicar resenha"
+- scrollUntilVisible:
+    element: "Opções"
+    direction: UP
+- tapOn: "Opções"
+- tapOn: "Excluir livro"
+- tapOn: "Excluir"
+- extendedWaitUntil:
+    visible: "Minha estante"
+    timeout: 30000
+- assertNotVisible: ".*MVP-QA-${RUN_ID}.*"

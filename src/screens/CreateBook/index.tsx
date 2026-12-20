@@ -1,10 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  View,
+  View, useWindowDimensions,
   Text,
   TextInput,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -14,38 +14,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { backOrReplace } from '../../services/navigation';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { searchBooks, searchBookEditions, SUGGESTED_BOOKS, BookSearchResult } from '../../services/bookSearchApi';
+import { searchBooks, getBookByISBN, searchBookEditions, SUGGESTED_BOOKS, findSuggestedBooks, BookSearchResult } from '../../services/bookSearchApi';
 import api from '../../services/api';
 import { LatestRequest, RequestState } from '../../services/latestRequest';
 import { RequestError } from '../../../components/RequestError';
+import { BookCover as SharedBookCover } from '../../../components/BookCover';
 import { BookForm } from '../../../components/BookForm';
-import { blankBook, BookDraft } from '../../services/bookDraft';
-import { styles, getCoverGradient, Colors } from './styles';
+import { blankBook, BookDraft, canonicalIsbn } from '../../services/bookDraft';
+import { Button,Skeleton,Notice } from '@/components/ui';
+import { styles, Colors } from './styles';
 
 // === COMPONENTE: CAPA DO LIVRO COM FALLBACK ===
 const BookCover = ({ book, size = 'medium' }: { book: BookSearchResult; size?: 'small' | 'medium' | 'large' }) => {
-  const [hasError, setHasError] = useState(false);
-  const gradient = getCoverGradient(book.title);
-  const sizes = { small: 60, medium: 80, large: 120 };
-  const dim = sizes[size];
-
-  if (hasError || !book.coverUrl) {
-    return (
-      <View style={[styles.coverFallback, { width: dim, height: dim * 1.4, backgroundColor: gradient[1] }]}>
-        <View style={styles.coverSpine} />
-        <Text style={styles.coverEmoji}>📖</Text>
-      </View>
-    );
-  }
-
-  return (
-    <Image
-      source={{ uri: book.coverUrl }}
-      style={[styles.coverImage, { width: dim, height: dim * 1.4 }]}
-      onError={() => setHasError(true)}
-      resizeMode="cover"
-    />
-  );
+  const dim = { small: 60, medium: 80, large: 120 }[size];
+  return <SharedBookCover book={book} size={size==='small'?'S':'M'} style={[styles.coverImage,{width:dim,height:dim*1.4}]}/>;
 };
 
 // === COMPONENTE: CARD DE LIVRO NA BUSCA ===
@@ -63,17 +45,27 @@ const SearchResultCard = ({ book, onSelect }: { book: BookSearchResult; onSelect
 );
 
 // === COMPONENTE: CARD DE LIVRO SUGERIDO ===
-const SuggestedBookCard = ({ book, onSelect }: { book: BookSearchResult; onSelect: (book: BookSearchResult) => void }) => (
-  <TouchableOpacity accessibilityRole="button" accessibilityLabel={book.title+", "+book.author} style={styles.suggestedCard} onPress={() => onSelect(book)} activeOpacity={0.85}>
+const SuggestedBookCard = ({ book, onSelect,wide }: { book: BookSearchResult; onSelect: (book: BookSearchResult) => void;wide:boolean }) => (
+  <TouchableOpacity accessibilityRole="button" accessibilityLabel={book.title+", "+book.author} style={[styles.suggestedCard,{width:wide?"100%":"47%"}]} onPress={() => onSelect(book)} activeOpacity={0.85}>
     <BookCover book={book} size="small" />
     <Text style={styles.suggestedTitle} numberOfLines={2}>{book.title}</Text>
     <Text style={styles.suggestedAuthor} numberOfLines={1}>{book.author}</Text>
   </TouchableOpacity>
 );
 
+const looksIsbn=(q:string)=>/^[0-9Xx -]{10,20}$/.test(q.trim());
+async function findBooks(q:string,signal:AbortSignal){
+ if(!looksIsbn(q))return searchBooks(q,15,signal);
+ let isbn:string|null;try{isbn=canonicalIsbn(q);}catch{return [];}if(!isbn)return [];
+ const edition=await getBookByISBN(isbn,signal);return edition?[edition]:[];
+}
 export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
   const router = useRouter();
+  const {width,fontScale}=useWindowDimensions();
   const [query, setQuery] = useState('');
+  let invalidIsbn=false;if(looksIsbn(query)){try{canonicalIsbn(query);}catch{invalidIsbn=true;}}
+  const [suggestionLimit,setSuggestionLimit]=useState(8);
+  const [editionLimit,setEditionLimit]=useState(10);
   const [search, setSearch] = useState<RequestState<BookSearchResult[]> | null>(null);
   const [selectedBook, setSelectedBook] = useState<BookSearchResult | null>(null);
   const gate = useRef(new LatestRequest<BookSearchResult[]>()).current;
@@ -85,7 +77,7 @@ export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
   const selected = useRef(false);
   useFocusEffect(useCallback(() => {
     if (!selected.current && searchInput.current.trim().length >= 3)
-      gate.run(signal => searchBooks(searchInput.current, 15, signal), setSearch, 350);
+      gate.run(signal => findBooks(searchInput.current,signal), setSearch, 350);
     const work=workRef.current;
     if(work) editionGate.run(signal=>searchBookEditions(work,signal),setEditions);
     return () => { gate.cancel(); editionGate.cancel(); };
@@ -104,14 +96,16 @@ export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
       setSearch(null);
       return;
     }
-    gate.run(signal => searchBooks(text, 15, signal), setSearch, 350);
+    gate.run(signal => findBooks(text,signal), setSearch, 350);
   };
 
   const handleSelectBook = (book: BookSearchResult) => {
+    if(looksIsbn(query)&&book.editionKey){openDraft(book,true);return;}
     gate.cancel();
     selected.current = true;
     searchInput.current = book.title;
     workRef.current = book;
+    setEditionLimit(10);
     setSelectedBook(book);
     setQuery(book.title);
     setSearch(null);
@@ -140,7 +134,7 @@ export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
       const work=workRef.current;
       editionGate.run(signal=>searchBookEditions(work,signal),setEditions);
     } else if (searchInput.current.trim().length>=3) {
-      gate.run(signal=>searchBooks(searchInput.current,15,signal),setSearch,350);
+      gate.run(signal=>findBooks(searchInput.current,signal),setSearch,350);
     }
   };
 
@@ -169,41 +163,43 @@ export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
             <BookForm initial={draft} submitLabel="Adicionar à estante" onSave={payload=>api.post('/books',payload)}
               onSuccess={finish} onCancel={closeDraft}/>
           </View> : <>
-          <View style={{paddingHorizontal:20,marginBottom:12}}>
-            <TouchableOpacity accessibilityRole="button" style={styles.confirmButton} onPress={()=>openDraft()}>
-              <Text style={styles.confirmButtonText}>Cadastrar livro manualmente</Text>
-            </TouchableOpacity>
-          </View>
+          <View style={{paddingHorizontal:20,marginBottom:12}}><Button label="Cadastrar livro manualmente" variant="secondary" onPress={()=>openDraft()}/></View>
           {/* Search Input */}
           <View style={styles.searchContainer}>
             <View style={styles.searchInputWrapper}>
-              <Text style={styles.searchIcon}>🔍</Text>
+              <Ionicons name="search" size={22} color={Colors.textSecondary}/>
               <TextInput
                 style={styles.searchInput}
-                placeholder="Busque por título ou autor..."
+                placeholder="Título, autor ou ISBN"
                 placeholderTextColor={Colors.textSecondary}
                 value={query}
                 onChangeText={handleSearch}
-                accessibilityLabel="Buscar por título ou autor"
+                accessibilityLabel="Buscar por título, autor ou ISBN"
                 autoFocus={false}
                 returnKeyType="search"
               />
               {query.length > 0 && (
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Limpar busca" style={{minHeight:48,minWidth:48,justifyContent:'center',alignItems:'center'}} onPress={() => handleSearch('')}>
-                  <Text style={styles.clearIcon}>✕</Text>
+                  <Ionicons name="close-circle-outline" size={22} color={Colors.textSecondary}/>
                 </TouchableOpacity>
               )}
             </View>
           </View>
 
           {/* Resultados da busca */}
-          {search?.status === 'loading' ? (
+          {invalidIsbn?<View style={styles.resultsSection}><Notice error text="ISBN inválido. Confira os dígitos."/></View>:search?.status === 'loading' ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="small" color={Colors.accent} />
+              <Skeleton rows={2} label="Buscando livros"/>
               <Text style={styles.loadingText}>Buscando livros...</Text>
             </View>
           ) : search?.status === 'error' ? (
-            <RequestError message={search.message} retry={() => handleSearch(query)} />
+            <View style={styles.resultsSection}>
+              <RequestError message={'Catálogo online: '+search.message} retry={() => handleSearch(query)} />
+              {findSuggestedBooks(query).length>0&&<>
+                <Text style={styles.sectionLabel}>Sugestões locais (sem consulta online)</Text>
+                {findSuggestedBooks(query).map(item=><SearchResultCard key={item.id} book={item} onSelect={handleSelectBook}/>)}
+              </>}
+            </View>
           ) : search?.status === 'success' && search.data.length > 0 ? (
             <View style={styles.resultsSection}>
               <Text style={styles.sectionLabel}>Resultados da busca</Text>
@@ -211,9 +207,10 @@ export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
             </View>
           ) : search?.status === 'success' && search.data.length === 0 ? (
             <View style={styles.emptySearch}>
-              <Text style={styles.emptyIcon}>📚</Text>
+              <Ionicons name="search-outline" size={36} color={Colors.textSecondary}/>
               <Text style={styles.emptyTitle}>Nenhum livro encontrado</Text>
-              <Text style={styles.emptySubtitle}>Tente outro título ou autor</Text>
+              <Text style={styles.emptySubtitle}>Tente outro título, autor ou ISBN</Text>
+              {findSuggestedBooks(query).map(item=><SearchResultCard key={item.id} book={item} onSelect={handleSelectBook}/>)}
             </View>
           ) : null}
 
@@ -221,9 +218,9 @@ export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
             <View style={styles.selectedPreview}>
               <Text style={styles.sectionLabel}>Escolha sua edição</Text>
               <Text style={styles.previewTitle}>{selectedBook.title}</Text>
-              {editions?.status === 'loading' && <ActivityIndicator color={Colors.accent} style={{margin:16}} />}
-              {editions?.status === 'error' && <RequestError message={editions.message} retry={()=>editionGate.run(signal=>searchBookEditions(selectedBook,signal),setEditions)} />}
-              {editions?.status === 'success' && editions.data.map(edition=><TouchableOpacity key={edition.id} accessibilityRole="button" accessibilityLabel={edition.title+", edição "+(edition.publishDate||edition.editionKey||"sem data")} style={styles.searchCard} onPress={()=>openDraft(edition,true)}>
+              {editions?.status === 'loading' && <Skeleton rows={2} label="Carregando edições"/>}
+              {editions?.status === 'error' && <RequestError message={'Catálogo online: '+editions.message} retry={()=>editionGate.run(signal=>searchBookEditions(selectedBook,signal),setEditions)} />}
+              {editions?.status === 'success' && editions.data.slice(0,editionLimit).map(edition=><TouchableOpacity key={edition.id} accessibilityRole="button" accessibilityLabel={edition.title+", edição "+(edition.publishDate||edition.editionKey||"sem data")} style={styles.searchCard} onPress={()=>openDraft(edition,true)}>
                 <BookCover book={edition} size="small"/>
                 <View style={styles.searchCardInfo}>
                   <Text style={styles.searchCardTitle}>{edition.title}</Text>
@@ -232,6 +229,7 @@ export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
                   <Text style={styles.searchCardPages}>{edition.totalPages>0?edition.totalPages+' páginas':'Informe o total de páginas'}</Text>
                 </View>
               </TouchableOpacity>)}
+              {editions?.status === 'success' && editions.data.length>editionLimit && <TouchableOpacity accessibilityRole="button" style={styles.confirmButton} onPress={()=>setEditionLimit(n=>n+10)}><Text style={styles.confirmButtonText}>Ver mais edições</Text></TouchableOpacity>}
               {editions?.status === 'success' && editions.data.length===0 && <Text style={styles.emptySubtitle}>Nenhuma edição disponível.</Text>}
               <TouchableOpacity accessibilityRole="button" style={styles.confirmButton} onPress={()=>openDraft(selectedBook)}>
                 <Text style={styles.confirmButtonText}>Minha edição não está na lista</Text>
@@ -244,10 +242,13 @@ export function CreateBookScreen({embedded=false}:{embedded?:boolean}={}) {
             <View style={styles.suggestedSection}>
               <Text style={styles.sectionLabel}>Sugestões para você</Text>
               <View style={styles.suggestedGrid}>
-                {SUGGESTED_BOOKS.map((book) => (
-                  <SuggestedBookCard key={book.id} book={book} onSelect={handleSelectBook} />
+                {SUGGESTED_BOOKS.slice(0,suggestionLimit).map((book) => (
+                  <SuggestedBookCard wide={width<350||fontScale>1.3} key={book.id} book={book} onSelect={handleSelectBook} />
                 ))}
               </View>
+              {suggestionLimit<SUGGESTED_BOOKS.length&&<TouchableOpacity accessibilityRole="button" style={styles.confirmButton} onPress={()=>setSuggestionLimit(n=>n+8)}>
+                <Text style={styles.confirmButtonText}>Ver mais sugestões</Text>
+              </TouchableOpacity>}
             </View>
           )}
           </>}
