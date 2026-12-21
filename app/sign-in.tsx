@@ -3,10 +3,10 @@ import type {Palette} from '@/src/theme/tokens';
 import {fonts} from '@/src/theme/tokens';
 import {Button,Notice,Field} from '@/components/ui';
 
-import {Ionicons} from '@expo/vector-icons';
+import {LetheBrand} from '@/components/LetheBrand';
 import { useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSession } from '@/src/auth/SessionProvider';
 import { publicApi } from '@/src/services/api';
 import { authError, validNewPassword, passwordByteLength } from '@/src/auth/contract';
@@ -61,7 +61,7 @@ export default function SignIn() {
   const emailField=<Field label="E-mail" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" value={email} onChangeText={setEmail} editable={!busy} placeholder="nome@exemplo.com"/>;
   return <SafeAreaView style={styles.container}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-      <View style={styles.brandRow}><View style={styles.mark}><Ionicons accessible={false} name="library-outline" size={24} color={styles.brand.color}/></View><Text style={styles.brand}>ReadingApp</Text></View>
+      <LetheBrand/>
       <MotionView fadeOnly><Text accessibilityRole="header" style={styles.title}>{mode==='reset'?'Recuperar senha':mode==='verify'?'Verificar e-mail':register?'Crie sua conta':'Entre na sua conta'}</Text><Text style={styles.subtitle}>{mode==='login'?register?'Comece a montar sua estante.':'Acompanhe suas leituras e anotações.':mode==='reset'?'Receba um código para definir uma nova senha.':'Confirme o e-mail da sua conta.'}</Text></MotionView>
       {!!notice&&<Text accessibilityLiveRegion="polite" style={styles.success}>{notice}</Text>}
       <View style={styles.form}>
@@ -87,5 +87,5 @@ export default function SignIn() {
     </ScrollView>
   </KeyboardAvoidingView></SafeAreaView>;
 }
-const makeStyles=(palette:Palette)=>StyleSheet.create({container:{flex:1,backgroundColor:palette.background},content:{flexGrow:1,paddingHorizontal:24,paddingTop:32,paddingBottom:28,gap:24,maxWidth:520,width:'100%',alignSelf:'center'},mark:{width:42,height:42,borderRadius:12,backgroundColor:palette.accentSoft,alignItems:'center',justifyContent:'center'},brandRow:{flexDirection:'row',alignItems:'center',gap:12,marginBottom:4},brand:{color:palette.accent,fontSize:20,fontFamily:fonts.heading,flexShrink:1},title:{fontSize:24,fontFamily:fonts.heading,color:palette.text,marginBottom:8},subtitle:{fontSize:16,fontFamily:fonts.body,color:palette.secondary,lineHeight:24},form:{gap:16},passwordToggle:{minHeight:48,minWidth:76,paddingHorizontal:8,justifyContent:'center',alignItems:'center'},link:{fontSize:13,fontWeight:'600',color:palette.accent},success:{color:palette.success,fontSize:15,lineHeight:23,backgroundColor:palette.accentSoft,borderRadius:12,padding:12}});
+const makeStyles=(palette:Palette)=>StyleSheet.create({container:{flex:1,backgroundColor:palette.background},content:{flexGrow:1,paddingHorizontal:24,paddingTop:32,paddingBottom:28,gap:24,maxWidth:520,width:'100%',alignSelf:'center'},title:{fontSize:24,fontFamily:fonts.heading,color:palette.text,marginBottom:8},subtitle:{fontSize:16,fontFamily:fonts.body,color:palette.secondary,lineHeight:24},form:{gap:16},passwordToggle:{minHeight:48,minWidth:76,paddingHorizontal:8,justifyContent:'center',alignItems:'center'},link:{fontSize:13,fontWeight:'600',color:palette.accent},success:{color:palette.success,fontSize:15,lineHeight:23,backgroundColor:palette.accentSoft,borderRadius:12,padding:12}});
 function useStyles(){return useThemedStyles(makeStyles);}

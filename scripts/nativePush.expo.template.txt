@@ -24,7 +24,7 @@ async function getToken(){
   if(!supported)return null;
   const projectId=process.env.EXPO_PUBLIC_EAS_PROJECT_ID||Constants.easConfig?.projectId||Constants.expoConfig?.extra?.eas?.projectId;
   if(!projectId)return null;
-  if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('readingapp',{name:'ReadingApp',importance:Notifications.AndroidImportance.DEFAULT});
+  if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('readingapp',{name:'Lethe',importance:Notifications.AndroidImportance.DEFAULT});
   let permission=await Notifications.getPermissionsAsync();
   if(!permission.granted&&permission.canAskAgain&&!asked){asked=true;permission=await Notifications.requestPermissionsAsync();}
   if(!permission.granted)return null;

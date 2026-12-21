@@ -1,45 +1,60 @@
-param([string]$OutputDirectory=(Join-Path $PSScriptRoot '..\assets\images'))
+param(
+  [string]$OutputDirectory=(Join-Path $PSScriptRoot '..\assets\images'),
+  [string]$Source=(Join-Path $PSScriptRoot '..\assets\brand\lethe-logo.png')
+)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
-function Draw-ReadingMark([string]$filename,[int]$size,[bool]$background,[bool]$monochrome,[bool]$mark){
- $bitmap=[Drawing.Bitmap]::new($size,$size,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
- $g=[Drawing.Graphics]::FromImage($bitmap)
- try{
-  $g.SmoothingMode=[Drawing.Drawing2D.SmoothingMode]::AntiAlias
-  $g.Clear($(if($background){[Drawing.ColorTranslator]::FromHtml('#151D2A')}else{[Drawing.Color]::Transparent}))
-  if($mark){
-   $g.ScaleTransform($size/1024.0,$size/1024.0)
-   $wine=[Drawing.SolidBrush]::new($(if($monochrome){[Drawing.Color]::White}else{[Drawing.ColorTranslator]::FromHtml('#A8BFE7')}))
-   $light=[Drawing.SolidBrush]::new($(if($monochrome){[Drawing.Color]::White}else{[Drawing.ColorTranslator]::FromHtml('#F1F4F8')}))
-   $left=[Drawing.Drawing2D.GraphicsPath]::new();$right=[Drawing.Drawing2D.GraphicsPath]::new()
-   try{
-    # Two deliberately distinct open-book pages with a visible fold at the centre.
-    $left.StartFigure();$left.AddBezier(245,303,327,284,418,299,497,355)
-    $left.AddLine(497,355,497,694);$left.AddBezier(497,694,418,638,327,627,245,646)
-    $left.AddLine(245,646,245,303);$left.CloseFigure()
-    $right.StartFigure();$right.AddBezier(527,355,606,299,697,284,779,303)
-    $right.AddLine(779,303,779,646);$right.AddBezier(779,646,697,627,606,638,527,694)
-    $right.AddLine(527,694,527,355);$right.CloseFigure()
-    $g.FillPath($wine,$left);$g.FillPath($light,$right)
-    if(-not $monochrome){
-     $pen=[Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#151D2A'),17)
-     $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round;$pen.EndCap=[Drawing.Drawing2D.LineCap]::Round
-     try{
-      $g.DrawBezier($pen,289,377,340,372,405,386,451,412)
-      $g.DrawBezier($pen,289,435,340,430,405,444,451,470)
-      $g.DrawBezier($pen,573,412,620,386,684,372,735,377)
-      $g.DrawBezier($pen,573,470,620,444,684,430,735,435)
-     }finally{$pen.Dispose()}
+$sourceImage=[Drawing.Bitmap]::new((Resolve-Path -LiteralPath $Source).Path)
+$background=[Drawing.ColorTranslator]::FromHtml('#151D2A')
+# The supplied square master has a transparent margin around the circular emblem.
+$margin=[int][Math]::Floor($sourceImage.Width * 0.10)
+$crop=[Drawing.Rectangle]::new($margin,$margin,$sourceImage.Width-2*$margin,$sourceImage.Height-2*$margin)
+function Write-Asset([string]$filename,[int]$size,[bool]$opaque,[double]$fraction,[bool]$mono=$false){
+  $pixelFormat=if($opaque){[Drawing.Imaging.PixelFormat]::Format24bppRgb}else{[Drawing.Imaging.PixelFormat]::Format32bppArgb}
+  $bitmap=[Drawing.Bitmap]::new($size,$size,$pixelFormat)
+  $g=[Drawing.Graphics]::FromImage($bitmap)
+  try{
+    $g.SmoothingMode=[Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.InterpolationMode=[Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.PixelOffsetMode=[Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $g.Clear($(if($opaque){$background}else{[Drawing.Color]::Transparent}))
+    if($mono){
+      # Android themed icon: simplified crescent and open book, as an alpha mask.
+      $g.ScaleTransform($size/432.0,$size/432.0)
+      $pen=[Drawing.Pen]::new([Drawing.Color]::White,12)
+      $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round;$pen.EndCap=[Drawing.Drawing2D.LineCap]::Round;$pen.LineJoin=[Drawing.Drawing2D.LineJoin]::Round
+      $moon=[Drawing.Drawing2D.GraphicsPath]::new()
+      $book=[Drawing.Drawing2D.GraphicsPath]::new()
+      try{
+        $g.DrawEllipse($pen,82,82,268,268)
+        $moon.AddBezier(220,125,171,132,164,199,211,209)
+        $moon.AddBezier(211,209,240,217,263,201,270,181)
+        $moon.AddBezier(270,181,230,208,193,162,220,125)
+        $moon.CloseFigure();$g.FillPath([Drawing.Brushes]::White,$moon)
+        $book.AddBezier(144,236,171,229,198,232,216,250)
+        $book.AddBezier(216,250,234,232,261,229,288,236)
+        $book.AddLine(288,236,288,291)
+        $book.AddBezier(288,291,261,284,234,287,216,305)
+        $book.AddBezier(216,305,198,287,171,284,144,291)
+        $book.CloseFigure();$g.DrawPath($pen,$book);$g.DrawLine($pen,216,250,216,305)
+      }finally{$moon.Dispose();$book.Dispose();$pen.Dispose()}
+    }elseif($fraction -gt 0){
+      $diameter=[int][Math]::Round($size*$fraction)
+      $offset=[int][Math]::Floor(($size-$diameter)/2)
+      $destination=[Drawing.Rectangle]::new($offset,$offset,$diameter,$diameter)
+      $g.DrawImage($sourceImage,$destination,$crop,[Drawing.GraphicsUnit]::Pixel)
     }
-   }finally{$left.Dispose();$right.Dispose();$wine.Dispose();$light.Dispose()}
-  }
-  $target=Join-Path $OutputDirectory $filename
-  $bitmap.Save($target,[Drawing.Imaging.ImageFormat]::Png)
- }finally{$g.Dispose();$bitmap.Dispose()}
+    $target=Join-Path $OutputDirectory $filename
+    $bitmap.Save($target,[Drawing.Imaging.ImageFormat]::Png)
+  }finally{$g.Dispose();$bitmap.Dispose()}
 }
-Draw-ReadingMark 'icon.png' 1024 $true $false $true
-Draw-ReadingMark 'android-icon-foreground.png' 512 $false $false $true
-Draw-ReadingMark 'android-icon-background.png' 512 $true $false $false
-Draw-ReadingMark 'android-icon-monochrome.png' 432 $false $true $true
-Draw-ReadingMark 'splash-icon.png' 1024 $false $false $true
-Draw-ReadingMark 'favicon.png' 48 $true $false $true
+try{
+  # iOS uses the opaque square; Android masks the adaptive foreground separately.
+  Write-Asset 'icon.png' 1024 $true 0.88
+  Write-Asset 'android-icon-foreground.png' 512 $false 0.64
+  Write-Asset 'android-icon-background.png' 512 $true 0
+  Write-Asset 'android-icon-monochrome.png' 432 $false 0 $true
+  Write-Asset 'splash-icon.png' 1024 $false 0.64
+  Write-Asset 'favicon.png' 48 $true 0.92
+  Write-Asset 'lethe-mark.png' 512 $false 0.98
+}finally{$sourceImage.Dispose()}

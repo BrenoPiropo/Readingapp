@@ -28,6 +28,12 @@ Referência: [Penpot — Design System 2.0](https://design.penpot.app/?screen=wo
 
 O feedback de progresso usa o estado real da leitura. Quando o usuário desativa animações, o conteúdo e as ações continuam disponíveis. Não há dependência de serviços remotos para fontes ou animações.
 
+## Lethe — identidade da marca
+
+O nome público do aplicativo é Lethe. O slug Expo, esquema de links e identificador Android permanecem os mesmos por compatibilidade com instalações existentes. A imagem original fornecida pelo responsável está em `assets/brand/lethe-logo.png`. Execute `scripts/generate-brand-assets.ps1` no Windows para regenerar o ícone opaco (iOS), as camadas adaptativas e monocromática (Android), a imagem de abertura, o favicon e a marca de autenticação. O ícone monocromático usa uma simplificação em lua e livro para as máscaras temáticas do sistema.
+
+A splash nativa estática é seguida por `LetheStartup`, que revela o conteúdo com fade/escala em 360 ms; com a preferência de movimento reduzido ativa, a transição é instantânea. Para ver o nome e o ícone no launcher e a splash nativa, é necessário recompilar e instalar o aplicativo nativo; o Expo Go não substitui sua própria identidade no sistema.
+
 ## Homologação local
 
 1. Executar `npm ci`, `npm run typecheck`, `npm test` e `npm run android` com o backend local ativo.

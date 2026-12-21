@@ -14,7 +14,7 @@ export default function PrivacyPolicy(){
  const contact=support && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(support) ? support : undefined;
  return <SafeAreaView style={styles.screen}><ScrollView contentContainerStyle={styles.body}>
    <Pressable accessibilityRole="button" style={styles.button} onPress={()=>backOrReplace(router)}><Text style={styles.link}>Voltar</Text></Pressable>
-   <Text accessibilityRole="header" style={styles.title}>Privacidade no ReadingApp</Text>
+   <Text accessibilityRole="header" style={styles.title}>Privacidade no Lethe</Text>
    <Text style={styles.text}>Esta versão de teste mantém seus registros de leitura na sua conta. O feed, os rankings públicos e os clubes estão indisponíveis até a homologação da moderação.</Text>
    <Text accessibilityRole="header" style={styles.heading}>Dados utilizados</Text>
    <Text style={styles.text}>Nome, e-mail, credenciais protegidas, livros, sessões, anotações, resenhas, progresso e preferências. O catálogo e as capas podem ser consultados na Open Library. O aplicativo utiliza armazenamento protegido para registros pendentes e cache compatível com leitura offline.</Text>
