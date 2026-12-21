@@ -12,6 +12,8 @@ import {usePalette} from '@/src/theme/AppThemeProvider';
 import {Header} from '@/components/ui';
 import {ClubAvatar,ClubMeta} from '@/src/features/social/components/ClubIdentity';
 import {backOrReplace} from '@/src/services/navigation';
+import {MotionView} from '@/src/theme/MotionView';
+import {motion} from '@/src/theme/motion';
 const initial:ClubDraft={name:'',genre:'',description:'',visibility:'PUBLIC',readingPeriod:'MONTHLY'};
 export default function Clubs(){return <ClubsScreen/>;}
 export function ClubsScreen({embedded=false}:{embedded?:boolean}){
@@ -37,12 +39,12 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
   <FlatList data={page.items} keyExtractor={c=>c.id} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled"
    refreshControl={<RefreshControl refreshing={page.loading} onRefresh={page.refresh} tintColor={palette.accent} colors={[palette.accent]}/>}
    ListHeaderComponent={<View style={{gap:16}}>
-    <Header title="Clubes" onBack={embedded?undefined:()=>backOrReplace(router,'/clubs-tab')} right={<ClubAction variant="ghost" icon="chatbubbles-outline" label="Feed" onPress={()=>router.push('/feed')}/>}/>
+    <Header title="Clubes" subtitle="Encontre leitores e compartilhe histórias." onBack={embedded?undefined:()=>backOrReplace(router,'/clubs-tab')} right={<ClubAction variant="secondary" icon="chatbubbles-outline" label="Feed" onPress={()=>router.push('/feed')}/>}/>
     <View style={{gap:8,flexDirection:compact?'column':'row'}}>
      <View style={{flexGrow:1,flexBasis:compact?undefined:0}}><ClubAction variant={panel==='create'?'secondary':'primary'} icon={panel==='create'?'close':'add-circle-outline'} label={panel==='create'?'Fechar cadastro':'Criar clube'} disabled={busy} onPress={()=>{setPanel(panel==='create'?null:'create');setError(null);}}/></View>
      <View style={{flexGrow:1,flexBasis:compact?undefined:0}}><ClubAction variant="secondary" icon={panel==='invite'?'close':'key-outline'} label={panel==='invite'?'Fechar convite':'Entrar com convite'} disabled={busy} onPress={()=>{setPanel(panel==='invite'?null:'invite');setError(null);}}/></View>
     </View>
-    {panel==='create'&&<ClubCard title="Novo clube">
+    {panel==='create'&&<MotionView duration={motion.modal} animateExit><ClubCard title="Novo clube">
      <ClubField label="Nome" value={draft.name} maxLength={150} onChangeText={name=>setDraft(d=>({...d,name}))}/>
      <ClubField label="Gênero" value={draft.genre} maxLength={80} onChangeText={genre=>setDraft(d=>({...d,genre}))}/>
      <ClubField label="Descrição" multiline value={draft.description} maxLength={5000} onChangeText={description=>setDraft(d=>({...d,description}))}/>
@@ -51,8 +53,8 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
      <Text style={styles.label}>Período de leitura</Text>
      <ClubSegment label="Período de leitura" value={draft.readingPeriod} options={[{value:'WEEKLY',label:'Semanal'},{value:'MONTHLY',label:'Mensal'}]} onChange={readingPeriod=>setDraft(d=>({...d,readingPeriod}))} disabled={busy}/>
      <ClubAction variant="primary" icon="checkmark-circle-outline" label="Salvar clube" onPress={create} busy={busy}/>
-    </ClubCard>}
-    {panel==='invite'&&<ClubCard title="Convite privado"><ClubField label="Código de convite" placeholder="12 caracteres" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={12}/><ClubAction variant="primary" icon="enter-outline" label="Entrar no clube" busy={busy} onPress={joinPrivate}/></ClubCard>}
+    </ClubCard></MotionView>}
+    {panel==='invite'&&<MotionView duration={motion.modal} animateExit><ClubCard title="Convite privado"><ClubField label="Código de convite" placeholder="12 caracteres" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={12}/><ClubAction variant="primary" icon="enter-outline" label="Entrar no clube" busy={busy} onPress={joinPrivate}/></ClubCard></MotionView>}
     <ClubSegment label="Lista de clubes" value={mine?'mine':'explore'} options={[{value:'mine',label:'Meus clubes',icon:'people-outline'},{value:'explore',label:'Explorar',icon:'compass-outline'}]} onChange={value=>{setMine(value==='mine');setError(null);}}/>
     <ClubError message={error??page.error}/>
    </View>}
@@ -60,7 +62,7 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
     <Ionicons name={mine?'people-outline':'compass-outline'} size={36} color={palette.muted} accessible={false}/><Text style={[styles.title,{textAlign:'center'}]}>{mine?'Você ainda não participa de clubes':'Nenhum clube público encontrado'}</Text>
     {mine&&<ClubAction icon="compass-outline" label="Explorar clubes" onPress={()=>setMine(false)}/>}
    </View>}
-   renderItem={({item})=><View style={styles.card}>
+   renderItem={({item})=><MotionView fadeOnly duration={motion.entry}><View style={styles.card}>
     <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>
      <ClubAvatar url={item.avatarUrl??item.coverUrl} size={64}/>
      <View style={{flex:1,minWidth:0,gap:3}}><Text style={styles.title}>{item.name}</Text><ClubText>{item.genre} · {item.memberCount} {item.memberCount===1?'membro':'membros'}</ClubText></View>
@@ -70,11 +72,11 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
      <ClubMeta icon="calendar-outline" label={item.readingPeriod==='WEEKLY'?'Semanal':'Mensal'}/>
     </View>
     {!!item.description&&<Text numberOfLines={3} style={styles.text}>{item.description}</Text>}
-    {mine?<ClubAction variant="primary" icon="arrow-forward" label="Abrir clube" onPress={()=>open(item.id)}/>:<View style={{flexDirection:compact?'column':'row',gap:8}}>
+    {mine?<ClubAction variant="secondary" icon="arrow-forward" label="Abrir clube" onPress={()=>open(item.id)}/>:<View style={{flexDirection:compact?'column':'row',gap:8}}>
      <View style={{flex:1}}><ClubAction variant="primary" icon="person-add-outline" label="Participar" disabled={busy} onPress={()=>void action(async()=>{await api.post('/clubs/'+item.id+'/join');setMine(true);open(item.id);})}/></View>
      <View style={{flex:1}}><ClubAction variant="ghost" icon="arrow-forward-outline" label="Já participo" onPress={()=>open(item.id)}/></View>
     </View>}
-   </View>}
+   </View></MotionView>}
    ListFooterComponent={page.cursor?<ClubAction icon="chevron-down" label="Carregar mais" disabled={page.loading} onPress={page.more}/>:null}/>
  </SafeAreaView>;
 }

@@ -6,16 +6,17 @@ import {Button,Notice} from './ui';
 import {usePalette,useThemedStyles} from '@/src/theme/AppThemeProvider';
 import type {Palette} from '@/src/theme/tokens';
 import {deletionNotice} from '@/src/services/contentRules';
+import {useReducedMotion} from '@/src/theme/useMotion';
 
 export type BookOptionsMode='options'|'confirm';
 type Props={title:string;mode:BookOptionsMode;busy:boolean;error:string|null;onClose:()=>void;onEdit:()=>void;onAskDelete:()=>void;onConfirmDelete:()=>void;onBack:()=>void};
 
 export function BookOptions({title,mode,busy,error,onClose,onEdit,onAskDelete,onConfirmDelete,onBack}:Props){
-  const palette=usePalette(),styles=useThemedStyles(makeStyles);
+  const palette=usePalette(),styles=useThemedStyles(makeStyles),reduced=useReducedMotion();
   const confirming=mode==='confirm';
   const notice=deletionNotice('book');
   const dismiss=()=>{if(!busy)(confirming?onBack:onClose)();};
-  return <Modal transparent visible animationType="none" onRequestClose={dismiss}>
+  return <Modal transparent visible animationType={reduced?'none':'fade'} onRequestClose={dismiss}>
     <SafeAreaView style={styles.overlay} edges={['top','bottom','left','right']}>
       <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessible={false} importantForAccessibility="no" disabled={busy}/>
       <View style={styles.sheet} accessibilityViewIsModal>

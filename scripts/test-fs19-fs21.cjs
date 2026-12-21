@@ -6,6 +6,10 @@ Module._load=function(id,...args){
  if(id==='@/src/theme/AppThemeProvider'){const current=()=>require('../src/theme/tokens.ts').palettes[testMode];return {usePalette:current,useThemedStyles:factory=>factory(current())};}
  if(id==='react-native')return {View:'View',Text:'Text',StyleSheet:{create:x=>x}};
  if(id==='react-native-svg')return {__esModule:true,default:'Svg',Circle:'Circle'};
+ if(id==='react')return {...load.call(this,id,...args),useEffect:fn=>fn()};
+ if(id==='react-native-reanimated')return {__esModule:true,default:{createAnimatedComponent:c=>c},cancelAnimation:()=>{},useSharedValue:value=>({value}),useAnimatedProps:fn=>fn(),withTiming:value=>value,Easing:{out:x=>x,cubic:()=>{}},ReduceMotion:{System:'system'}};
+ if(id==='@/src/theme/useMotion')return {useReducedMotion:()=>true};
+ if(id==='@/src/theme/motion')return require('../src/theme/motion.ts');
  if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};
  if(id==='./api')return {};
  return load.call(this,id,...args);
@@ -23,9 +27,9 @@ test('ring geometry and actual SVG element properties at 0,25,50,75,100',()=>{
   assert.equal(view.props.accessibilityValue.now,p);
   assert.equal(view.props.accessibilityRole,'progressbar');
   const circles=view.props.children[0].props.children.filter(Boolean);
-  assert.equal(circles.length,p===0?1:2);
-  if(p>0&&p<100)assert.equal(circles[1].props.strokeDashoffset,g.offset);
-  if(p===100)assert.equal(circles[1].props.strokeDashoffset,undefined);
+  assert.equal(circles.length,2);
+  assert.equal(circles[1].props.animatedProps.strokeDashoffset,g.offset);
+  assert.equal(circles[1].props.strokeLinecap,'butt');
  }
 });
 test('ring consumes the selected palette in light and dark themes',()=>{

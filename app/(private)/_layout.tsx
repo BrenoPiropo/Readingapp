@@ -3,13 +3,14 @@ import {useReducedMotion} from '@/src/theme/useMotion';
 import { socialEnabled } from '@/src/features/social/scope';
 import { SyncProvider } from '@/src/offline/SyncProvider';
 import { Stack } from 'expo-router';
+import {motion} from '@/src/theme/motion';
 
 
 export default function PrivateLayout(){
   const palette=usePalette();
 
   const reduced=useReducedMotion();
-  return <SyncProvider><Stack initialRouteName="(tabs)" screenOptions={{headerShown:false,animation:reduced?"none":"default",contentStyle:{backgroundColor:palette.background}}}>
+  return <SyncProvider><Stack initialRouteName="(tabs)" screenOptions={{headerShown:false,animation:reduced?"none":"slide_from_right",animationDuration:motion.modal,contentStyle:{backgroundColor:palette.background}}}>
     <Stack.Screen name="(tabs)"/>
     <Stack.Screen name="book/[id]"/>
     <Stack.Screen name="create-book"/>

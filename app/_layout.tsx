@@ -7,6 +7,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { SafeAreaProvider,SafeAreaView } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '@/src/auth/SessionProvider';
+import {ThemeTransition} from '@/src/theme/MotionView';
+import {useFonts} from 'expo-font';
+import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
+import {Inter_600SemiBold} from '@expo-google-fonts/inter/600SemiBold';
+import {Inter_700Bold} from '@expo-google-fonts/inter/700Bold';
+import {Manrope_700Bold} from '@expo-google-fonts/manrope/700Bold';
 
 function Navigation() {
   const palette=usePalette();
@@ -24,7 +30,7 @@ function Navigation() {
   );
   return (
     <ThemeProvider value={{...base, colors:{...base.colors,background:palette.background,card:palette.surface,text:palette.text,border:palette.border,primary:palette.accent,notification:palette.danger}}}>
-      <Stack screenOptions={{headerShown:false,animation:reduced?'none':'default',contentStyle:{backgroundColor:palette.background}}}>
+      <Stack screenOptions={{headerShown:false,animation:reduced?'none':'fade',animationDuration:250,contentStyle:{backgroundColor:palette.background}}}>
         <Stack.Protected guard={!user}><Stack.Screen name="sign-in"/></Stack.Protected>
         <Stack.Protected guard={!!user}><Stack.Screen name="(private)"/></Stack.Protected>
       </Stack>
@@ -33,9 +39,10 @@ function Navigation() {
 }
 function AppContent(){
  const {palette,ready}=useAppTheme();
+ const [fontsReady,fontError]=useFonts({Inter_400Regular,Inter_600SemiBold,Inter_700Bold,Manrope_700Bold});
  return <GestureHandlerRootView style={{flex:1,backgroundColor:palette.background}}><SafeAreaProvider>
   <StatusBar style={palette.mode==='dark'?'light':'dark'}/>
-  {ready?<MotionProvider><SessionProvider><Navigation/></SessionProvider></MotionProvider>:<SafeAreaView style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:palette.background}}><ActivityIndicator color={palette.accent}/></SafeAreaView>}
+  {ready&&(fontsReady||fontError)?<MotionProvider><SessionProvider><ThemeTransition mode={palette.mode} background={palette.background}><Navigation/></ThemeTransition></SessionProvider></MotionProvider>:<SafeAreaView style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:palette.background}}><ActivityIndicator color={palette.accent}/></SafeAreaView>}
  </SafeAreaProvider></GestureHandlerRootView>;
 }
 export default function RootLayout(){return <AppThemeProvider><AppContent/></AppThemeProvider>;}

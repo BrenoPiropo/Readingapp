@@ -23,6 +23,7 @@ import { BookForm } from '../../../components/BookForm';
 import { blankBook, BookDraft, canonicalIsbn } from '../../services/bookDraft';
 import { Button,Skeleton,Notice,Header,SearchField,SectionHeading } from '@/components/ui';
 import { useStyles, useColors } from './styles';
+import { MotionView } from '@/src/theme/MotionView';
 
 // === COMPONENTE: CAPA DO LIVRO COM FALLBACK ===
 const BookCover = ({ book, size = 'medium' }: { book: BookSearchResult; size?: 'small' | 'medium' | 'large' }) => {
@@ -36,7 +37,7 @@ const BookCover = ({ book, size = 'medium' }: { book: BookSearchResult; size?: '
 const SearchResultCard = ({ book, onSelect }: { book: BookSearchResult; onSelect: (book: BookSearchResult) => void }) => {
   const styles=useStyles();
   return (
-  <TouchableOpacity accessibilityRole="button" accessibilityLabel={book.title+", "+book.author} style={styles.searchCard} onPress={() => onSelect(book)} activeOpacity={0.85}>
+  <MotionView fadeOnly duration={200}><TouchableOpacity accessibilityRole="button" accessibilityLabel={book.title+", "+book.author} style={styles.searchCard} onPress={() => onSelect(book)} activeOpacity={0.85}>
     <BookCover book={book} size="medium" />
     <View style={styles.searchCardInfo}>
       <Text style={styles.searchCardTitle} >{book.title}</Text>
@@ -45,7 +46,7 @@ const SearchResultCard = ({ book, onSelect }: { book: BookSearchResult; onSelect
         <Text style={styles.searchCardPages}>{book.totalPages} páginas</Text>
       )}
     </View>
-  </TouchableOpacity>
+  </TouchableOpacity></MotionView>
 );
 };
 
@@ -53,11 +54,11 @@ const SearchResultCard = ({ book, onSelect }: { book: BookSearchResult; onSelect
 const SuggestedBookCard = ({ book, onSelect,cardSize }: { book: BookSearchResult; onSelect: (book: BookSearchResult) => void;cardSize:number }) => {
   const styles=useStyles();
   return (
-  <TouchableOpacity accessibilityRole="button" accessibilityLabel={book.title+", "+book.author} style={[styles.suggestedCard,{width:cardSize}]} onPress={() => onSelect(book)} activeOpacity={0.85}>
-    <SharedBookCover book={book} size="M" style={{width:Math.min(126,Math.max(48,cardSize-28)),height:Math.min(126,Math.max(48,cardSize-28))*1.45,borderRadius:7}}/>
+  <MotionView style={{width:cardSize}} fadeOnly duration={200}><TouchableOpacity accessibilityRole="button" accessibilityLabel={book.title+", "+book.author} style={[styles.suggestedCard,{width:'100%'}]} onPress={() => onSelect(book)} activeOpacity={0.85}>
+    <SharedBookCover book={book} size="M" style={{width:Math.min(114,Math.max(48,cardSize-28)),height:Math.min(114,Math.max(48,cardSize-28))*1.4,borderRadius:4}}/>
     <Text style={styles.suggestedTitle} >{book.title}</Text>
     <Text style={styles.suggestedAuthor} >{book.author}</Text>
-  </TouchableOpacity>
+  </TouchableOpacity></MotionView>
 );
 };
 

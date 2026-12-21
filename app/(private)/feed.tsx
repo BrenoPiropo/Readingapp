@@ -12,17 +12,18 @@ import {useCursorPage} from '@/src/services/useCursorPage';
 import type {FeedPost} from '@/src/features/social/contracts';
 import {RequestError} from '@/components/RequestError';
 import {backOrReplace} from '@/src/services/navigation';
+import {MotionView} from '@/src/theme/MotionView';
 
 const FeedCard=React.memo(function FeedCard({item}:{item:FeedPost}){
  const p=usePalette(),styles=useThemedStyles(makeStyles),[expanded,setExpanded]=useState(false);
  const review=item.type==='resenha',long=item.content.length>260;
  const when=new Date(item.createdAt),date=Number.isNaN(when.getTime())?'':when.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'});
- return <View style={styles.card}>
+ return <MotionView fadeOnly layoutMotion><View style={styles.card}>
   <View style={styles.authorRow}><ReaderAvatar name={item.user.name}/><View style={{flex:1,minWidth:0,gap:3}}><Text style={styles.name}>{item.user.name}</Text>{!!date&&<Text style={styles.secondary}>{date}</Text>}</View><View style={styles.type}><Ionicons name={review?'star-outline':'create-outline'} size={15} color={p.accent} accessible={false}/><Text style={styles.typeText}>{review?'Resenha':'Anotação'}</Text></View></View>
   <View style={styles.book}><BookCover book={item.book} style={{width:56,height:81,borderRadius:7}} size="M"/><View style={{flex:1,minWidth:0,gap:5}}><Text style={styles.bookTitle}>{item.book.title}</Text><Text style={styles.secondary}>{item.book.author}</Text>{review&&<View accessible accessibilityLabel={'Nota '+item.rating+' de 5'} style={styles.stars}>{Array.from({length:5},(_,i)=><Ionicons key={i} name={i<item.rating?'star':'star-outline'} size={17} color={p.accent} accessible={false}/>)}</View>}</View></View>
   <Text style={styles.content} numberOfLines={long&&!expanded?5:undefined}>{item.content}</Text>
   {long&&<Button label={expanded?'Mostrar menos':'Ler mais'} variant="ghost" icon={expanded?'chevron-up':'chevron-down'} onPress={()=>setExpanded(v=>!v)}/>}
- </View>;
+ </View></MotionView>;
 });
 export default function FeedScreen(){
  const p=usePalette(),styles=useThemedStyles(makeStyles),ui=useUI(),body=useBody(),result=useCursorPage<FeedPost>('/feed/page'),router=useRouter();

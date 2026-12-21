@@ -14,10 +14,12 @@ import {backOrReplace,bookRoute} from '@/src/services/navigation';
 import {useUnsaved} from '@/src/services/useUnsaved';
 import api from '@/src/services/api';
 import {requestError} from '@/src/services/latestRequest';
+import {useReadingHaptic} from '@/src/theme/MotionView';
 
 export function CreateSessionScreen(){
   const palette=usePalette();
   const ui=useUI();
+ const readingHaptic=useReadingHaptic();
 
  const body=useBody(true);
  const params=useLocalSearchParams<{bookId:string;totalPages:string;currentPage?:string;title?:string;sessionId?:string}>(),router=useRouter(),{enqueue}=useSync();
@@ -35,7 +37,7 @@ export function CreateSessionScreen(){
  const durationError=submitted&&draft.duration.trim()!==""&&(!/^\d+$/.test(draft.duration.trim())||Number(draft.duration)>2147483647)?"Use minutos inteiros e não negativos.":undefined;
  const set=(field:keyof typeof draft)=>(value:string)=>{setDraft(old=>({...old,[field]:value}));setError('');};
  let count=0;try{if(total){const f=sessionFields(draft.start,draft.end,draft.date,draft.duration,total);count=f.endPage-f.startPage+1;}}catch{}
- async function save(){if(lock.current||!ready||!id||!total)return;setSubmitted(true);setError('');try{const f=sessionFields(draft.start,draft.end,draft.date,draft.duration,total);lock.current=true;setBusy(true);if(sessionId)await api.patch('/sessions/'+sessionId,f);else await submission.submit(id,f.startPage,f.endPage,(payload,key)=>enqueue({kind:'session',payload,key}),{readAt:f.readAt,durationMinutes:f.durationMinutes});allow();back();}catch(e){setError(lock.current?requestError(e):(e instanceof Error?e.message:'Confira os campos.'));}finally{lock.current=false;setBusy(false);}}
+ async function save(){if(lock.current||!ready||!id||!total)return;setSubmitted(true);setError('');try{const f=sessionFields(draft.start,draft.end,draft.date,draft.duration,total);lock.current=true;setBusy(true);if(sessionId)await api.patch('/sessions/'+sessionId,f);else if(!await submission.submit(id,f.startPage,f.endPage,(payload,key)=>enqueue({kind:'session',payload,key}),{readAt:f.readAt,durationMinutes:f.durationMinutes}))return;readingHaptic();allow();back();}catch(e){setError(lock.current?requestError(e):(e instanceof Error?e.message:'Confira os campos.'));}finally{lock.current=false;setBusy(false);}}
  return <SafeAreaView style={ui.screen}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}><ScrollView contentContainerStyle={body} keyboardShouldPersistTaps="handled">
  <Header title={sessionId?'Editar sessão':'Registrar leitura'} subtitle={params.title||'Informe seu intervalo de leitura'} onBack={back}/>
  {!id||!total?<Notice error text="Livro inválido. Volte aos detalhes."/>:loadError?<><Notice error text={loadError}/><Button label="Tentar novamente" onPress={()=>setAttempt(n=>n+1)}/></>:!ready?<Skeleton/>:<>

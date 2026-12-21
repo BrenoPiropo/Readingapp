@@ -1,16 +1,18 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {AppState,Modal,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {AppState,Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {Button,Card,Field,Header,Notice,ProgressBar,Skeleton,useBody,useUI} from './ui';
 import {usePalette,useThemedStyles} from '@/src/theme/AppThemeProvider';
 import type {Palette} from '@/src/theme/tokens';
+import {fonts} from '@/src/theme/tokens';
 import {getCurrentUser,useSession} from '@/src/auth/SessionProvider';
 import api from '@/src/services/api';
 import {LatestRequest} from '@/src/services/latestRequest';
 import {displayCivilDate} from '@/src/services/readingRules';
 import {GOAL_PERIODS,GOAL_LABELS,draftFromGoals,validateGoals,goalPercent,goalRequestError,goalsForMode,type GoalDraft,type GoalPeriod,type GoalsSummary} from '@/src/services/readingGoals';
+import {useReducedMotion} from '@/src/theme/useMotion';
 
 const route='/users/me/reading-goals';
 export function ReadingGoals({revision,refreshVersion,mode='full',onViewAll}:{revision:number;refreshVersion:number;mode?:'full'|'daily';onViewAll?:()=>void}){
@@ -20,6 +22,7 @@ export function ReadingGoals({revision,refreshVersion,mode='full',onViewAll}:{re
   const [draft,setDraft]=useState<GoalDraft|null>(null),[fieldErrors,setFieldErrors]=useState<Partial<Record<GoalPeriod,string>>>({});
   const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState<string|null>(null);
   const dailyOnly=mode==='daily';
+  const reduced=useReducedMotion();
   const gate=useRef(new LatestRequest<GoalsSummary>()).current,savingLock=useRef(false),refreshLock=useRef(false),mounted=useRef(true);
   const refresh=useCallback(()=>{
     if(!id||getCurrentUser()?.id!==id||savingLock.current||refreshLock.current)return;
@@ -52,20 +55,19 @@ export function ReadingGoals({revision,refreshVersion,mode='full',onViewAll}:{re
     finally{savingLock.current=false;if(mounted.current&&getCurrentUser()?.id===id)setSaving(false);}
   }
   return <Card>
-    {dailyOnly&&<View style={styles.heading}><Ionicons accessible={false} name="flag-outline" size={23} color={palette.accent}/><Text accessibilityRole="header" style={styles.title}>Meta de hoje</Text></View>}
+    {dailyOnly&&<View style={styles.heading}><Text accessibilityRole="header" style={styles.title}>Meta de hoje</Text>{onViewAll&&<Pressable accessibilityRole="button" accessibilityLabel="Ver todas as metas" onPress={onViewAll} style={styles.linkButton}><Text style={styles.link}>Ver metas →</Text></Pressable>}</View>}
     {summary?<>
       {goalsForMode(summary,mode).map(g=><View key={g.period} style={dailyOnly?styles.daily:styles.goal}>
         {(!dailyOnly||g.completed)&&<View style={styles.row}>{!dailyOnly&&<Text style={styles.label}>{GOAL_LABELS[g.period]}</Text>}{g.completed&&<View style={styles.achieved}><Ionicons name="checkmark-circle-outline" color={palette.success} size={17}/><Text style={{color:palette.success,fontWeight:'700'}}>Concluída</Text></View>}</View>}
-        <Text style={ui.muted}>{g.target===null?`${g.pagesRead} páginas lidas · Sem meta definida`:`${g.pagesRead} de ${g.target} páginas`}</Text>
-        {g.target!==null&&<><ProgressBar value={goalPercent(g)} label={'Meta '+GOAL_LABELS[g.period].toLowerCase()}/>{!g.completed&&<Text style={styles.detail}>Faltam {g.remaining} páginas</Text>}</>}
+        <View style={dailyOnly?styles.dailyRow:undefined}><Text style={dailyOnly?styles.dailyValue:ui.muted}>{g.target===null?`${g.pagesRead} páginas lidas · Sem meta definida`:`${g.pagesRead} de ${g.target} páginas`}</Text>{dailyOnly&&g.target!==null&&!g.completed&&<Text style={styles.detail}>Faltam {g.remaining} páginas</Text>}</View>
+        {g.target!==null&&<><ProgressBar value={goalPercent(g)} label={'Meta '+GOAL_LABELS[g.period].toLowerCase()}/>{!dailyOnly&&!g.completed&&<Text style={styles.detail}>Faltam {g.remaining} páginas</Text>}</>}
         {!dailyOnly&&<Text style={styles.detail}>{g.start===g.end?displayCivilDate(g.start):`${displayCivilDate(g.start)} a ${displayCivilDate(g.end)}`}</Text>}
       </View>)}
       {!dailyOnly&&<Button label="Configurar metas" icon="settings-outline" variant="secondary" onPress={open}/>}
     </>:!error?<Skeleton label="Carregando metas" rows={1}/>:null}
     {!!error&&<Notice error text={(summary?'Progresso anterior. ':'')+error}/>}
     {(!dailyOnly||error)&&<Button label="Atualizar metas" icon="refresh-outline" variant={error?'secondary':'ghost'} busy={refreshing} disabled={saving} onPress={refresh} testID="refresh-reading-goals"/>}
-    {dailyOnly&&onViewAll&&<Button label="Ver todas as metas" icon="arrow-forward-outline" variant="ghost" onPress={onViewAll}/>}
-    {!dailyOnly&&<Modal visible={!!draft} onRequestClose={close} animationType="none">
+    {!dailyOnly&&<Modal visible={!!draft} onRequestClose={close} animationType={reduced?'none':'fade'}>
       <SafeAreaView style={ui.screen} accessibilityViewIsModal>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={body}>
           <Header title="Configurar metas" onBack={close}/>
@@ -80,4 +82,4 @@ export function ReadingGoals({revision,refreshVersion,mode='full',onViewAll}:{re
   </Card>;
 }
 
-const makeStyles=(p:Palette)=>StyleSheet.create({heading:{flexDirection:'row',alignItems:'center',gap:9},title:{fontSize:19,fontWeight:'700',color:p.text,flex:1},daily:{gap:9},goal:{paddingVertical:12,paddingHorizontal:14,borderRadius:12,backgroundColor:p.background,gap:7},row:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:6},label:{color:p.text,fontWeight:'700',fontSize:16},detail:{color:p.muted,fontSize:13},achieved:{flexDirection:'row',gap:4,alignItems:'center',backgroundColor:p.successSoft,borderRadius:8,padding:5}});
+const makeStyles=(p:Palette)=>StyleSheet.create({heading:{flexDirection:'row',alignItems:'center',gap:9,flexWrap:'wrap'},title:{fontSize:20,fontFamily:fonts.heading,color:p.text,flex:1},linkButton:{minHeight:48,justifyContent:'center',paddingHorizontal:4},link:{fontSize:13,fontWeight:'700',color:p.accent},daily:{gap:9},dailyRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:6,flexWrap:'wrap'},dailyValue:{fontSize:16,fontWeight:'700',color:p.text,flexShrink:1},goal:{paddingVertical:12,paddingHorizontal:14,borderRadius:12,backgroundColor:p.background,gap:7},row:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:6},label:{color:p.text,fontWeight:'700',fontSize:16},detail:{color:p.muted,fontSize:13},achieved:{flexDirection:'row',gap:4,alignItems:'center',backgroundColor:p.successSoft,borderRadius:8,padding:5}});

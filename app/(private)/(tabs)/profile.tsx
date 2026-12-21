@@ -11,6 +11,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {Header,Card,Section,Button,Notice,useUI,SettingsGroup,SettingsRow} from '@/components/ui';
 import api from '@/src/services/api';
 import {AppearanceSettings} from '@/src/theme/AppearanceSettings';
+import {MotionView} from '@/src/theme/MotionView';
 export default function ProfileScreen(){
   const palette=usePalette();
   const ui=useUI();
@@ -24,7 +25,7 @@ export default function ProfileScreen(){
  },[user?.id]));
  return <SafeAreaView style={ui.screen} edges={['top','left','right']}><ScrollView contentContainerStyle={body}>
  <Header title="Seu perfil"/>
- <Card><View style={{flexDirection:'row',alignItems:'center',gap:14,flexWrap:'wrap'}}><View style={{width:60,height:60,borderRadius:30,backgroundColor:palette.accentSoft,alignItems:'center',justifyContent:'center'}}><Ionicons accessible={false} name="person-outline" size={30} color={palette.accent}/></View><View style={{flex:1,minWidth:130,gap:4}}><Text style={[ui.text,{fontWeight:'700',fontSize:21}]}>{user?.name??'Leitor'}</Text><Text selectable style={ui.muted}>{user?.email}</Text></View></View></Card>
+ <MotionView><Card><View style={{flexDirection:'row',alignItems:'center',gap:14,flexWrap:'wrap'}}><View style={{width:56,height:56,borderRadius:28,backgroundColor:palette.accentSoft,alignItems:'center',justifyContent:'center'}}><Ionicons accessible={false} name="person-outline" size={24} color={palette.accent}/></View><View style={{flex:1,minWidth:130,gap:4}}><Text style={[ui.text,{fontWeight:'700',fontSize:18}]}>{user?.name??'Leitor'}</Text><Text selectable style={ui.muted}>{user?.email}</Text></View></View></Card></MotionView>
  <Section title="Minha leitura"><SettingsGroup><SettingsRow icon="flag-outline" label="Metas de leitura" onPress={()=>router.push('/reading-goals')}/><SettingsRow icon="stats-chart-outline" label="Estatísticas de leitura" onPress={()=>router.push('/reading-stats')}/><SettingsRow icon="trophy-outline" label="Meu progresso e XP" onPress={()=>router.push('/xp')}/></SettingsGroup></Section>
  {(socialEnabled||leaders||checkError)&&<Section title="Clubes">{(socialEnabled||leaders)&&<SettingsGroup>{socialEnabled&&<SettingsRow icon="people-outline" label="Clubes de leitura" onPress={()=>router.push('/clubs' as any)}/>}{socialEnabled&&<SettingsRow icon="chatbubbles-outline" label="Comunidade" onPress={()=>router.push('/feed')}/> }
  {leaders&&<SettingsRow icon="ribbon-outline" label="Liderança de clubes" onPress={()=>router.push('/leadership' as any)}/>}</SettingsGroup>}

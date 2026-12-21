@@ -6,11 +6,11 @@ function Draw-ReadingMark([string]$filename,[int]$size,[bool]$background,[bool]$
  $g=[Drawing.Graphics]::FromImage($bitmap)
  try{
   $g.SmoothingMode=[Drawing.Drawing2D.SmoothingMode]::AntiAlias
-  $g.Clear($(if($background){[Drawing.ColorTranslator]::FromHtml('#171619')}else{[Drawing.Color]::Transparent}))
+  $g.Clear($(if($background){[Drawing.ColorTranslator]::FromHtml('#151D2A')}else{[Drawing.Color]::Transparent}))
   if($mark){
    $g.ScaleTransform($size/1024.0,$size/1024.0)
-   $wine=[Drawing.SolidBrush]::new($(if($monochrome){[Drawing.Color]::White}else{[Drawing.ColorTranslator]::FromHtml('#D9A6B6')}))
-   $light=[Drawing.SolidBrush]::new($(if($monochrome){[Drawing.Color]::White}else{[Drawing.ColorTranslator]::FromHtml('#F5EFE4')}))
+   $wine=[Drawing.SolidBrush]::new($(if($monochrome){[Drawing.Color]::White}else{[Drawing.ColorTranslator]::FromHtml('#A8BFE7')}))
+   $light=[Drawing.SolidBrush]::new($(if($monochrome){[Drawing.Color]::White}else{[Drawing.ColorTranslator]::FromHtml('#F1F4F8')}))
    $left=[Drawing.Drawing2D.GraphicsPath]::new();$right=[Drawing.Drawing2D.GraphicsPath]::new()
    try{
     # Two deliberately distinct open-book pages with a visible fold at the centre.
@@ -22,7 +22,7 @@ function Draw-ReadingMark([string]$filename,[int]$size,[bool]$background,[bool]$
     $right.AddLine(527,694,527,355);$right.CloseFigure()
     $g.FillPath($wine,$left);$g.FillPath($light,$right)
     if(-not $monochrome){
-     $pen=[Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#171619'),17)
+     $pen=[Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#151D2A'),17)
      $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round;$pen.EndCap=[Drawing.Drawing2D.LineCap]::Round
      try{
       $g.DrawBezier($pen,289,377,340,372,405,386,451,412)

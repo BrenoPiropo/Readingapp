@@ -3,6 +3,8 @@ import {Pressable,StyleSheet,Text,TextInput,TextInputProps,View,ActivityIndicato
 import {Ionicons} from '@expo/vector-icons';
 import {useThemedStyles,usePalette} from '@/src/theme/AppThemeProvider';
 import type {Palette} from '@/src/theme/tokens';
+import {fonts} from '@/src/theme/tokens';
+import {PressFeedback} from '@/src/theme/MotionView';
 type Icon=React.ComponentProps<typeof Ionicons>['name'];
 type Variant='primary'|'secondary'|'ghost'|'danger';
 export function ClubAction({label,onPress,disabled=false,danger=false,variant='secondary',icon,compact=false,busy=false}:{
@@ -13,7 +15,7 @@ export function ClubAction({label,onPress,disabled=false,danger=false,variant='s
  const color=kind==='primary'?palette.accentText:kind==='danger'?palette.danger:kind==='secondary'?palette.text:palette.accent;
  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:disabled||busy,busy}} disabled={disabled||busy} onPress={onPress}
   style={({pressed})=>[styles.button,kind==='primary'?styles.primary:kind==='danger'?styles.destructive:kind==='ghost'?styles.ghost:styles.secondary,compact&&styles.compact,(disabled||busy)&&{opacity:0.55},pressed&&{opacity:0.78}]}>
-  {busy?<ActivityIndicator color={color}/>:<>{icon&&<Ionicons name={icon} size={19} color={color} accessible={false}/>}<Text style={[styles.action,{color}]}>{label}</Text></>}
+  {({pressed})=><PressFeedback pressed={pressed} style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,flexShrink:1}}>{busy?<ActivityIndicator color={color}/>:<>{icon&&<Ionicons name={icon} size={19} color={color} accessible={false}/>}<Text style={[styles.action,{color}]}>{label}</Text></>}</PressFeedback>}
  </Pressable>;
 }
 export function ClubSegment<T extends string>({value,options,onChange,label,disabled=false}:{value:T;options:readonly {value:T;label:string;icon?:Icon}[];onChange:(v:T)=>void;label:string;disabled?:boolean}){
@@ -42,8 +44,8 @@ const makeStyles=(palette:Palette)=>StyleSheet.create({
  screen:{flex:1,backgroundColor:palette.background},
  body:{padding:18,gap:16,paddingBottom:36,width:'100%',maxWidth:760,alignSelf:'center'},
  card:{padding:18,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface,borderRadius:16,gap:12},
- title:{color:palette.text,fontSize:18,fontWeight:'700',flexShrink:1},
- heading:{color:palette.text,fontSize:29,fontWeight:'600',fontFamily:Platform.select({ios:'Georgia',android:'serif',default:'serif'}),letterSpacing:-.5},
+ title:{color:palette.text,fontSize:18,fontFamily:fonts.heading,flexShrink:1},
+ heading:{color:palette.text,fontSize:29,fontFamily:fonts.heading,letterSpacing:-.5},
  text:{color:palette.secondary,fontSize:15,lineHeight:22},
  label:{color:palette.text,fontSize:14,fontWeight:'600'},
  input:{color:palette.text,borderWidth:1,borderColor:palette.controlBorder,borderRadius:13,padding:12,minHeight:48,backgroundColor:palette.background,fontSize:16},

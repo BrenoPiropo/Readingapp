@@ -27,6 +27,7 @@ Module._load=function(id,...args){
  if(id==='react')return {...originalLoad.call(this,id,...args),useState:x=>[x,()=>{}]};
  if(id==='expo-haptics')return {};
  if(id==='@/src/theme/useMotion')return {useReducedMotion:()=>true};
+ if(id==='@/src/theme/MotionView')return {PressFeedback:'PressFeedback'};
  if(id==='@/src/theme/tokens')return require('../src/theme/tokens.ts');
  if(id==='@/src/theme/responsive')return require('../src/theme/responsive.ts');
  if(id==='react-native')return {View:'View',Text:'Text',Pressable:'Pressable',TextInput:'TextInput',ActivityIndicator:'ActivityIndicator',Platform:{select:x=>x.android??x.default},StyleSheet:{create:x=>x,hairlineWidth:1}};

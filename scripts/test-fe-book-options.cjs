@@ -2,12 +2,13 @@ const assert=require('node:assert/strict'),{test}=require('node:test');
 const fs=require('node:fs'),Module=require('node:module'),ts=require('typescript');
 for(const ext of ['.ts','.tsx'])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
 const {palettes}=require('../src/theme/tokens.ts');
-let mode='light';
+let mode='light',reduced=true;
 const jsx=(type,props)=>({type,props});
 const load=Module._load;
 Module._load=function(id,...args){
  if(id==='@/src/theme/AppThemeProvider')return {usePalette:()=>palettes[mode],useThemedStyles:f=>f(palettes[mode])};
  if(id==='@/src/services/contentRules')return require('../src/services/contentRules.ts');
+ if(id==='@/src/theme/useMotion')return {useReducedMotion:()=>reduced};
  if(id==='react-native')return {Modal:'Modal',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',StyleSheet:{create:x=>x,absoluteFill:{position:'absolute'}}};
  if(id==='react-native-safe-area-context')return {SafeAreaView:'SafeAreaView'};
  if(id==='@expo/vector-icons')return {Ionicons:'Ionicons'};
@@ -44,3 +45,4 @@ test('modal uses active light and dark palette, scrollable content and modal acc
  assert.equal(nodes(tree,'ScrollView').length,1);assert.equal(nodes(tree,'Text')[0].props.style.color,p.text);
  }
 });
+test('book modal animates only if the system permits motion',()=>{reduced=true;assert.equal(render().tree.props.animationType,'none');reduced=false;assert.equal(render().tree.props.animationType,'fade');reduced=true;});

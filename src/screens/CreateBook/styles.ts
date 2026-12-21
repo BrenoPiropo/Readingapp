@@ -1,5 +1,6 @@
 import {useThemedStyles,usePalette} from '@/src/theme/AppThemeProvider';
 import type {Palette} from '@/src/theme/tokens';
+import {fonts} from '@/src/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 const colorsFor=(palette:Palette)=>({
@@ -48,7 +49,7 @@ const makeStyles=(palette:Palette)=>{const Colors=colorsFor(palette);return Styl
   backButton: {
     minWidth: 48,
     minHeight: 48,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: Colors.borderLight,
@@ -63,7 +64,7 @@ const makeStyles=(palette:Palette)=>{const Colors=colorsFor(palette);return Styl
   headerTitle: {
     flex:1, marginLeft:12,
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: fonts.strong,
     color: Colors.textPrimary,
     letterSpacing: 0.5,
   },
@@ -146,7 +147,7 @@ const makeStyles=(palette:Palette)=>{const Colors=colorsFor(palette);return Styl
   },
   searchCardTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.strong,
     color: Colors.textPrimary,
     lineHeight: 20,
     marginBottom: 2,
@@ -267,9 +268,10 @@ const makeStyles=(palette:Palette)=>{const Colors=colorsFor(palette);return Styl
   },
   suggestedTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.strong,
     color: Colors.textPrimary,
-    textAlign: 'center',
+    textAlign: 'left',
+    alignSelf:'stretch',
     marginTop: 8,
     lineHeight: 19,
     flexShrink:1,
@@ -277,7 +279,8 @@ const makeStyles=(palette:Palette)=>{const Colors=colorsFor(palette);return Styl
   suggestedAuthor: {
     fontSize: 13,
     color: Colors.textSecondary,
-    textAlign: 'center',
+    textAlign: 'left',
+    alignSelf:'stretch',
     marginTop: 2,
   },
 
