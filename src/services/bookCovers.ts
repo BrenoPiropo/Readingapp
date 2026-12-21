@@ -8,13 +8,18 @@ export function coverCandidates(book: CoverMetadata, size: 'S' | 'M' | 'L' = 'M'
   const push=(url:string)=>{if(!urls.includes(url))urls.push(url);};
   if(book.coverUrl){
     try{
-      const url=new URL(book.coverUrl);
-      if(url.hostname==='covers.openlibrary.org'){
-        url.protocol='https:';
-        url.pathname=url.pathname.replace(/-[SML]\.jpg$/i,'-'+size+'.jpg');
-        url.searchParams.set('default','false');
+      const value=book.coverUrl.trim();
+      const raw=/^\/\/covers\.openlibrary\.org\//i.test(value)?'https:'+value:value;
+      // React Native's URL implementation has read-only protocol/pathname and
+      // does not serialize searchParams like the browser. Build the known
+      // provider URL directly, without mutating a URL object.
+      const ol=/^https?:\/\/covers\.openlibrary\.org\/b\/(id|olid|isbn|oclc|lccn)\/([a-z0-9-]+?)(?:-[SML]\.jpg)?\/?(?:[?#].*)?$/i.exec(raw);
+      if(ol){
+        push('https://covers.openlibrary.org/b/'+ol[1].toLowerCase()+'/'+ol[2]+'-'+size+'.jpg?default=false');
+      }else{
+        const url=new URL(raw);
+        if(/^https?:\/\/[^\s]+$/i.test(raw)&&url.hostname)push(raw);
       }
-      if(url.protocol==='https:'||url.protocol==='http:')push(url.toString());
     }catch{/* Invalid URL is not an image source. */}
   }
   try{

@@ -9,7 +9,7 @@ appId: com.brenopiropo.readingapp
 - hideKeyboard
 - tapOn: "Entrar"
 - extendedWaitUntil:
-    visible: "Minha estante"
+    visible: "Início"
     timeout: 30000
 - tapOn: "Perfil da conta"
 - assertVisible: ${EMAIL}
@@ -17,7 +17,7 @@ appId: com.brenopiropo.readingapp
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: "Minha estante"
+    visible: "Início"
     timeout: 30000
 - tapOn: "Perfil da conta"
 - scrollUntilVisible:
@@ -35,7 +35,7 @@ appId: com.brenopiropo.readingapp
 - hideKeyboard
 - tapOn: "Entrar"
 - extendedWaitUntil:
-    visible: "Minha estante"
+    visible: "Início"
     timeout: 30000
 - tapOn: "Perfil da conta"
 - assertVisible: ${EMAIL_B}

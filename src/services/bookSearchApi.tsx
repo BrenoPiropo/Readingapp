@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { canonicalIsbn, canonicalEdition } from './bookDraft';
 import { coverCandidates } from './bookCovers';
+import { suggestionThumbnails } from './suggestionCovers';
 
 const openLibrary = axios.create({
   baseURL: 'https://openlibrary.org',
@@ -62,16 +63,25 @@ const authorMatches=(actual:string,expected:string)=>{
   const a=normalize(actual).split(' '), b=normalize(expected).split(' ');
   return normalize(actual)===normalize(expected) || (a.length>1&&b.length>1&&a.at(-1)===b.at(-1)&&a[0][0]===b[0][0]);
 };
-// These edition identifiers are used ONLY for the thumbnail of the suggested
-// work (verified catalog pages); they never pre-fill the chosen book's edition.
-const suggestionThumbnails: Record<string,string> = {
-  'sug-3':'OL51694392M', // Open Library: Dom Casmurro, Machado de Assis
-  'sug-7':'OL23269355M', // Open Library: Animal Farm, George Orwell
-};
-export const SUGGESTED_BOOKS: BookSearchResult[] = suggestions.map(([id,title,author,,year,isbn])=>({
-  id,title,author,coverUrl:coverCandidates({editionKey:suggestionThumbnails[id],isbn:safeIsbn(isbn)})[0]??null,
+export function suggestionCoverCandidates(id:string,size:'S'|'M'|'L'='M'):string[]{
+  const seed=suggestions.find(s=>s[0]===id),thumbnail=suggestionThumbnails[id];
+  if(!seed)return [];
+  return coverCandidates({
+    coverUrl:thumbnail?.coverId?'https://covers.openlibrary.org/b/id/'+thumbnail.coverId+'-M.jpg':null,
+    editionKey:thumbnail?.editionKey,isbn:safeIsbn(seed[5]),
+  },size);
+}
+export const SUGGESTED_BOOKS: BookSearchResult[] = suggestions.map(([id,title,author,,year])=>({
+  id,title,author,coverUrl:suggestionCoverCandidates(id)[0]??null,
   totalPages:0,firstPublishYear:year,isbn:null,key:'',suggestion:true,
 }));
+/** A local, exact title/author match for books that have no edition metadata. */
+export function matchingSuggestionId(title:string,author:string):string|undefined{
+  const t=normalize(title),a=normalize(author).replace(/ /g,'');
+  if(!t||!a)return undefined;
+  const matches=suggestions.filter(seed=>[seed[1],seed[3],...seed[6]].some(name=>normalize(name)===t)&&normalize(seed[2]).replace(/ /g,'')===a);
+  return matches.length===1?matches[0][0]:undefined;
+}
 export function findSuggestedBooks(query:string):BookSearchResult[]{
   const q=normalize(query);if(!q)return [];
   return SUGGESTED_BOOKS.filter((b,i)=>[b.title,b.author,suggestions[i][3],...suggestions[i][6]].some(v=>normalize(v).includes(q)));
@@ -132,6 +142,104 @@ async function resolveSuggestion(book:BookSearchResult,signal?:AbortSignal):Prom
     if(best&&(best.editionCount===undefined||best.editionCount>=5))return best;
   }
   return best;
+}
+
+// Only curated suggestions are sent to the catalog for thumbnail recovery.
+ // Keep requests serial, deduplicate simultaneous cards and back off on outage.
+const thumbnailCache=new Map<string,{expires:number;value:string|null}>();
+const thumbnailPending=new Map<string,Promise<string|null>>();
+let thumbnailQueue:Promise<unknown>=Promise.resolve();
+let thumbnailBackoff=0;
+export function resolveSuggestedCover(id:string):Promise<string|null>{
+  const book=SUGGESTED_BOOKS.find(b=>b.id===id);
+  if(!book)return Promise.resolve(null);
+  const cached=thumbnailCache.get(id);
+  if(cached&&cached.expires>Date.now())return Promise.resolve(cached.value);
+  const pending=thumbnailPending.get(id);
+  if(pending)return pending;
+  const load=thumbnailQueue.then(async()=>{
+    if(Date.now()<thumbnailBackoff)return null;
+    try{
+      const work=await resolveSuggestion(book);
+      const value=work?.coverUrl??null;
+      thumbnailCache.set(id,{value,expires:Date.now()+(value?3600000:300000)});
+      return value;
+    }catch{
+      thumbnailBackoff=Date.now()+30000;
+      return null;
+    }
+  });
+  thumbnailPending.set(id,load);
+  thumbnailQueue=load.then(()=>new Promise<void>(resolve=>setTimeout(resolve,1000)));
+  void load.finally(()=>thumbnailPending.delete(id));
+  return load;
+}
+
+type CoverIdentity={editionKey?:string|null;isbn?:string|null;key?:string|null};
+function safeEdition(raw:unknown):string|null {try{return typeof raw==='string'?canonicalEdition(raw):null;}catch{return null;}}
+const identityCache=new Map<string,{expires:number;value:string|null}>();
+const identityPending=new Map<string,Promise<string|null>>();
+function coverFromRecord(record:any):string|null {
+  const cover=Array.isArray(record?.covers)?record.covers.find((v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0):null;
+  return cover?'https://covers.openlibrary.org/b/id/'+cover+'-M.jpg?default=false':null;
+}
+async function fetchIdentityCover(identity:CoverIdentity):Promise<string|null>{
+  const edition=safeEdition(identity.editionKey),isbn=safeIsbn(identity.isbn),work=safeWork(identity.key);
+  // Never substitute another edition when a concrete identifier was selected.
+  if(edition){
+    const {data}=await openLibrary.get('/books/'+edition+'.json');
+    return safeEdition(data?.key)===edition?coverFromRecord(data):null;
+  }
+  if(isbn){
+    const {data}=await openLibrary.get('/isbn/'+isbn+'.json');
+    const values=[...(Array.isArray(data?.isbn_13)?data.isbn_13:[]),...(Array.isArray(data?.isbn_10)?data.isbn_10:[])];
+    return values.some(v=>safeIsbn(v)===isbn)?coverFromRecord(data):null;
+  }
+  if(work){
+    const {data}=await openLibrary.get(work+'.json');
+    return safeWork(data?.key)===work?coverFromRecord(data):null;
+  }
+  return null;
+}
+let identityQueue:Promise<unknown>=Promise.resolve();
+let identityBackoff=0;
+export function resolveCatalogCover(identity:CoverIdentity):Promise<string|null>{
+  const edition=safeEdition(identity.editionKey),isbn=safeIsbn(identity.isbn),work=safeWork(identity.key);
+  const key=edition?'edition:'+edition:isbn?'isbn:'+isbn:work?'work:'+work:'';
+  if(!key)return Promise.resolve(null);
+  const hit=identityCache.get(key);
+  if(hit&&hit.expires>Date.now())return Promise.resolve(hit.value);
+  const pending=identityPending.get(key);if(pending)return pending;
+  const task=identityQueue.then(async()=>{
+    if(Date.now()<identityBackoff)return null;
+    try{
+      const value=await fetchIdentityCover({editionKey:edition,isbn,key:work});
+      if(identityCache.size>=128)identityCache.delete(identityCache.keys().next().value!);
+      identityCache.set(key,{value,expires:Date.now()+(value?3600000:300000)});
+      return value;
+    }catch(e){
+      const status=(e as {response?:{status?:number}})?.response?.status;
+      if(status===404){identityCache.set(key,{value:null,expires:Date.now()+300000});}
+      else identityBackoff=Date.now()+30000;
+      return null;
+    }
+  });
+  identityPending.set(key,task);identityQueue=task.then(()=>new Promise<void>(resolve=>setTimeout(resolve,1000)));
+  void task.finally(()=>identityPending.delete(key));return task;
+}
+/** Explicit user action from the book form; no automatic title/author search. */
+export async function lookupBookCover(book:{title:string;author:string;isbn?:string|null;editionKey?:string|null}):Promise<string|null>{
+  if(book.editionKey?.trim()||book.isbn?.trim()){
+    const edition=book.editionKey?.trim()?canonicalEdition(book.editionKey):null;
+    const isbn=book.isbn?.trim()?canonicalIsbn(book.isbn):null;
+    const resolved=await fetchIdentityCover({editionKey:edition,isbn});
+    return resolved??coverCandidates({editionKey:edition,isbn})[0]??null;
+  }
+  const title=book.title.trim(),author=book.author.trim();
+  if(!title||!author)throw new Error('Informe o título e o autor para buscar a capa.');
+  const response=await openLibrary.get('/search.json',{params:{title,author,limit:12,fields}});
+  const exact=docsToBooks(response.data).filter(candidate=>normalize(candidate.title)===normalize(title)&&normalize(candidate.author).replace(/ /g,'')===normalize(author).replace(/ /g,'')&&candidate.coverUrl);
+  return exact.sort((a,b)=>(b.editionCount??0)-(a.editionCount??0))[0]?.coverUrl??null;
 }
 
 export function getCoverWithFallback(coverUrl:string|null,_title:string):{uri:string}|null {

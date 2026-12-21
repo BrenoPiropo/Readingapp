@@ -1,15 +1,15 @@
-import {Button,Notice,Skeleton,Header} from '@/components/ui';
+import {Button,Notice,Skeleton,Header,Field,Card} from '@/components/ui';
 import {useUnsaved} from '@/src/services/useUnsaved';
 import {Ionicons} from '@expo/vector-icons';
 import React, { useCallback, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StatusBar } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import api from '../../services/api';
 import {useSession} from '../../auth/SessionProvider';
 import {knownBook,knownSession,canUseOffline} from '../../offline/readingCache';
 import {useSync} from '../../offline/SyncProvider';
 import {commandKey,InsightPayload} from '../../offline/queue';
-import { styles } from './styles';
+import { useStyles } from './styles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { backOrReplace,bookRoute } from '../../services/navigation';
 import { LatestRequest, RequestState } from '../../services/latestRequest';
@@ -19,6 +19,8 @@ import { RequestError } from '../../../components/RequestError';
 
 interface BookContext { id:number; totalPages:number; sessions:{id:number;readAt:string;startPage:number;endPage:number}[]; }
 export function CreateInsightScreen(){
+  const styles=useStyles();
+
   const params=useLocalSearchParams();
   const router=useRouter();
   const {enqueue}=useSync();
@@ -70,30 +72,23 @@ export function CreateInsightScreen(){
   };
 
   return <SafeAreaView style={styles.container}>
-    <StatusBar barStyle="light-content" backgroundColor="#0B0F1A"/>
+    
     <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{flex:1}}>
       <ScrollView contentContainerStyle={{flexGrow:1}} keyboardShouldPersistTaps="handled">
         <View style={styles.content}>
-          <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:loading}} disabled={loading} onPress={()=>backOrReplace(router,bookId!==null?bookRoute(bookId):'/')} style={styles.backButton}><Text style={{color:'#38BDF8',fontSize:16,fontWeight:'600'}}>Voltar</Text></TouchableOpacity>
-          <View style={styles.header}><Text style={styles.title}>Nova anotação</Text><Text style={styles.subtitle}>{sessionId===null?'Anotação independente do livro.':'Anotação vinculada à sessão; será preservada se ela for excluída.'}</Text></View>
+          <Header title="Nova anotação" subtitle={sessionId===null?"Anotação independente do livro.":"Vinculada à leitura e preservada mesmo se a sessão for excluída."} onBack={()=>backOrReplace(router,bookId!==null?bookRoute(bookId):'/')}/>
           {context.status==='loading'&&<Skeleton rows={2}/>}
           {context.status==='error'&&<RequestError message={context.message} retry={load}/>}
           {context.status==='success'&&<>
-            {offline&&<Text style={styles.subtitle}>Dados locais da ultima consulta. A validacao final ocorrera na sincronizacao.</Text>}
+            {offline&&<Text style={styles.subtitle}>Dados locais da última consulta. A validação final ocorrerá na sincronização.</Text>}
             {sessionId!==null&&<Text style={styles.subtitle}>{context.data.sessions?.some(s=>s.id===sessionId)?'Sessão #'+sessionId+' — '+context.data.sessions.find(s=>s.id===sessionId)?.readAt:'Sessão indisponível. Volte ao livro.'}</Text>}
-            <View style={{marginBottom:16}}>
-              <Text style={styles.label}>Página de referência (opcional, 1–{context.data.totalPages})</Text>
-              <TextInput accessibilityLabel="Página de referência" style={[styles.textArea,{minHeight:60}]} placeholder="Ex: 42" placeholderTextColor="#94A3B8" keyboardType="numeric" value={page} onChangeText={setPage} editable={!loading}/>
-            </View>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Sua anotação (mín. 3 caracteres)</Text>
-              <TextInput accessibilityLabel="Sua anotação" style={styles.textArea} placeholder="O que você aprendeu?" placeholderTextColor="#94A3B8" multiline numberOfLines={8} value={content} onChangeText={setContent} textAlignVertical="top" maxLength={CONTENT_MAX*2} editable={!loading}/>
-            </View>
-        <Text style={styles.subtitle}>{[...content].length} / {CONTENT_MAX} caracteres</Text>
-        {!!error&&<Notice error text={error}/>}
-            <TouchableOpacity accessibilityRole="button" accessibilityState={{disabled:loading,busy:loading}} style={[styles.saveButton,loading&&{opacity:0.7}]} disabled={loading||(sessionId!==null&&!context.data.sessions?.some(s=>s.id===sessionId))} onPress={()=>void handleSaveInsight()}>
-              {loading?<ActivityIndicator color="#FFF"/>:<Text style={styles.saveButtonText}>Salvar anotação</Text>}
-            </TouchableOpacity>
+            <Card>
+              <Field label="Página de referência" hint={'Opcional · 1 a '+context.data.totalPages} placeholder="Ex.: 42" keyboardType="number-pad" value={page} onChangeText={setPage} editable={!loading}/>
+              <Field label="Sua anotação" hint="Mínimo de 3 caracteres." placeholder="O que você aprendeu?" multiline value={content} onChangeText={setContent} maxLength={CONTENT_MAX*2} editable={!loading}/>
+              <Text style={styles.subtitle}>{[...content].length} / {CONTENT_MAX} caracteres</Text>
+            </Card>
+            {!!error&&<Notice error text={error}/>}
+            <Button label="Salvar anotação" busy={loading} disabled={sessionId!==null&&!context.data.sessions?.some(s=>s.id===sessionId)} onPress={()=>void handleSaveInsight()}/>
           </>}
         </View>
       </ScrollView>

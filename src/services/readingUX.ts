@@ -1,5 +1,6 @@
 import {civilToday,isCivilDate,parsePage} from './readingRules';
 export const shelfFilters=[['Todos',''],['Lendo','reading'],['Quero ler','to_read'],['Finalizados','finished'],['Pausados','paused']] as const;
+export function shelfStatus(value:unknown){return typeof value==='string'&&shelfFilters.some(([,status])=>status===value)?value:'';}
 export function shelfPath(query:string,status:string){const args=[query.trim()?'q='+encodeURIComponent(query.trim().slice(0,120)):'',status?'status='+encodeURIComponent(status):''].filter(Boolean);return '/books/page'+(args.length?'?'+args.join('&'):'');}
 export function nextPage(position:number,total:number){return String(Math.min(Math.max(1,position+1),total));}
 export function sessionFields(start:string,end:string,date:string,duration:string,total:number){

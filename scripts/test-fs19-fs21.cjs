@@ -1,7 +1,9 @@
 const assert=require('node:assert/strict'),{test}=require('node:test');
 const fs=require('node:fs'),Module=require('node:module'),ts=require('typescript');
+let testMode='dark';
 const load=Module._load;const jsx=(type,props)=>({type,props});
 Module._load=function(id,...args){
+ if(id==='@/src/theme/AppThemeProvider'){const current=()=>require('../src/theme/tokens.ts').palettes[testMode];return {usePalette:current,useThemedStyles:factory=>factory(current())};}
  if(id==='react-native')return {View:'View',Text:'Text',StyleSheet:{create:x=>x}};
  if(id==='react-native-svg')return {__esModule:true,default:'Svg',Circle:'Circle'};
  if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};
@@ -25,6 +27,10 @@ test('ring geometry and actual SVG element properties at 0,25,50,75,100',()=>{
   if(p>0&&p<100)assert.equal(circles[1].props.strokeDashoffset,g.offset);
   if(p===100)assert.equal(circles[1].props.strokeDashoffset,undefined);
  }
+});
+test('ring consumes the selected palette in light and dark themes',()=>{
+ for(const mode of ['light','dark']){testMode=mode;const p=require('../src/theme/tokens.ts').palettes[mode];const circles=ProgressRing({percentage:50}).props.children[0].props.children.filter(Boolean);assert.equal(circles[0].props.stroke,p.track);assert.equal(circles[1].props.stroke,p.accent);}
+ testMode='dark';
 });
 test('bounds, incomplete progress and zero total',()=>{
  for(const p of [NaN,-1,Infinity])assert.equal(ringGeometry(p,56,5).percent,0);

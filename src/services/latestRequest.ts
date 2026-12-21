@@ -29,7 +29,7 @@ export class LatestRequest<T> {
     this.controller = undefined;
   }
 
-  run(load: (signal: AbortSignal) => Promise<T>, publish: (state: RequestState<T>) => void, waitMs = 0) {
+  run(load: (signal: AbortSignal) => Promise<T>, publish: (state: RequestState<T>) => void, waitMs = 0, describeError=requestError) {
     this.cancel();
     const generation = this.generation;
     const controller = new AbortController();
@@ -41,7 +41,7 @@ export class LatestRequest<T> {
         const data = await load(controller.signal);
         if (generation === this.generation && !controller.signal.aborted) publish({ status: 'success', data });
       } catch (error) {
-        if (generation === this.generation && !controller.signal.aborted) publish({ status: 'error', message: requestError(error) });
+        if (generation === this.generation && !controller.signal.aborted) publish({ status: 'error', message: describeError(error) });
       }
     };
     if (waitMs > 0) this.timer = setTimeout(() => void execute(), waitMs);

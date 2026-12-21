@@ -6,7 +6,7 @@ const ts=require('typescript');
 for(const ext of ['.ts','.tsx'])require.extensions[ext]=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,file);
 let respond;
 const load=Module._load;Module._load=function(id,...args){if(id==='axios')return {create:()=>({get:(...args)=>respond(...args)})};return load.call(this,id,...args);};
-const {searchBooks,searchBookEditions,SUGGESTED_BOOKS,findSuggestedBooks}=require('../src/services/bookSearchApi.tsx');
+const {searchBooks,searchBookEditions,SUGGESTED_BOOKS,findSuggestedBooks,resolveSuggestedCover,suggestionCoverCandidates,matchingSuggestionId,resolveCatalogCover,lookupBookCover}=require('../src/services/bookSearchApi.tsx');
 const {coverCandidates}=require('../src/services/bookCovers.ts');
 
 test('suggestions no longer contain fabricated work or edition metadata',()=>{
@@ -60,4 +60,66 @@ test('cover candidates request 404 for missing images, retain edition identity, 
     'https://covers.openlibrary.org/b/olid/OL123M-S.jpg?default=false',
   ]);
   assert.deepEqual(coverCandidates({coverUrl:'javascript:bad',editionKey:'OL10W',isbn:'INVALID'}),[]);
+});
+
+test('native React Native URL read-only setters cannot discard direct cover IDs',()=>{
+ const original=global.URL;
+ class NativeURL {
+   constructor(s){this.raw=s;this.parsed=new original(s);}
+   get protocol(){return this.parsed.protocol;}
+   get pathname(){return this.parsed.pathname;}
+   get hostname(){return this.parsed.hostname;}
+ }
+ global.URL=NativeURL;
+ try{
+   assert.deepEqual(coverCandidates({coverUrl:'http://covers.openlibrary.org/b/id/42-L.jpg?default=true'},'M'),['https://covers.openlibrary.org/b/id/42-M.jpg?default=false']);
+   assert.deepEqual(coverCandidates({coverUrl:'https://example.com/cover.jpg?token=abc'}),['https://example.com/cover.jpg?token=abc']);
+   assert.deepEqual(coverCandidates({coverUrl:'https://covers.openlibrary.org/b/id/42-M.jpg?default=false'},'S'),['https://covers.openlibrary.org/b/id/42-S.jpg?default=false']);
+ }finally{global.URL=original;}
+});
+test('missing suggestion thumbnail resolves matching work only, deduplicates and caches',async()=>{
+ let calls=0;
+ respond=async()=>{calls++;return {data:{docs:[
+   {key:'OL123W',title:'Dom Casmurro',author_name:['Other Author'],cover_i:11},
+   {key:'OL456W',title:'Dom Casmurro',author_name:['Machado de Assis'],cover_i:222,edition_count:10}
+ ]}};};
+ const first=resolveSuggestedCover('sug-3'),second=resolveSuggestedCover('sug-3');
+ assert.equal(first,second);
+ assert.equal(await first,'https://covers.openlibrary.org/b/id/222-M.jpg?default=false');
+ assert.equal(await resolveSuggestedCover('sug-3'),'https://covers.openlibrary.org/b/id/222-M.jpg?default=false');
+ assert.equal(await resolveSuggestedCover('unlisted'),null);
+ assert.equal(calls,1);
+});
+
+test('all 20 curated thumbnails prioritize verified cover ID and retain edition fallback without preselecting edition',()=>{
+ for(const book of SUGGESTED_BOOKS){
+   const urls=suggestionCoverCandidates(book.id);
+   assert.match(urls[0],/^https:\/\/covers\.openlibrary\.org\/b\/id\/\d+-M\.jpg\?default=false$/);
+   assert.match(urls[1],/\/olid\/OL\d+M-M\.jpg\?default=false$/);
+   assert.equal(book.coverUrl,urls[0]);
+   assert.equal(book.editionKey,undefined);
+   assert.equal(book.isbn,null);
+ }
+ assert.equal(matchingSuggestionId('O Hobbit','J. R. R. Tolkien'),'sug-1');
+ assert.equal(matchingSuggestionId('O Hobbit','Outro autor'),undefined);
+});
+test('legacy Open Library URLs with no size or protocol are normalized, with no mutation of URL objects',()=>{
+ assert.deepEqual(coverCandidates({coverUrl:'//covers.openlibrary.org/b/id/42'}),['https://covers.openlibrary.org/b/id/42-M.jpg?default=false']);
+ assert.deepEqual(coverCandidates({coverUrl:'http://covers.openlibrary.org/b/olid/OL123M-L.jpg?default=true'},'M'),['https://covers.openlibrary.org/b/olid/OL123M-M.jpg?default=false']);
+});
+test('recover direct cover from exact catalog edition and deduplicate the automatic request',async()=>{
+ let calls=0;
+ respond=async(route)=>{calls++;assert.equal(route,'/books/OL301M.json');return {data:{key:'/books/OL301M',covers:[-1,701]}};};
+ const a=resolveCatalogCover({editionKey:'OL301M'}),b=resolveCatalogCover({editionKey:'OL301M'});
+ assert.equal(a,b);
+ assert.equal(await a,'https://covers.openlibrary.org/b/id/701-M.jpg?default=false');
+ assert.equal(await resolveCatalogCover({editionKey:'OL301M'}),await a);
+ assert.equal(calls,1);
+});
+test('catalog rejects unrelated edition metadata and explicit title lookup rejects wrong authors',async()=>{
+ respond=async(route)=>{assert.equal(route,'/books/OL302M.json');return {data:{key:'/books/OL999M',covers:[888]}};};
+ assert.equal(await resolveCatalogCover({editionKey:'OL302M'}),null);
+ respond=async(route,cfg)=>{assert.equal(route,'/search.json');assert.equal(cfg.params.title,'Dom Casmurro');return {data:{docs:[{key:'OL123W',title:'Dom Casmurro',author_name:['Someone Else'],cover_i:42},{key:'OL456W',title:'Dom Casmurro',author_name:['Machado de Assis'],cover_i:43}]}};};
+ assert.equal(await lookupBookCover({title:'Dom Casmurro',author:'Machado de Assis'}),'https://covers.openlibrary.org/b/id/43-M.jpg?default=false');
+ assert.equal(await lookupBookCover({title:'Dom Casmurro',author:'Another Person'}),null);
 });

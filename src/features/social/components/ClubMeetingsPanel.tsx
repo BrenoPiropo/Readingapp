@@ -1,5 +1,8 @@
 import React, { useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking, Text, View } from "react-native";
+import {DateField} from '@/components/DateField';
+import {usePalette} from '@/src/theme/AppThemeProvider';
+import {displayCivilDate} from '@/src/services/readingRules';
 import api from "@/src/services/api";
 import { ClubDetail, validCivilDate } from "../clubContracts";
 import { ClubAction, ClubCard, ClubField, ClubError, ClubText } from "./ClubUI";
@@ -28,6 +31,7 @@ export function ClubMeetingsPanel({
   busy: boolean;
   run: Run;
 }) {
+  const palette=usePalette(),[showCreate,setShowCreate]=useState(false);
   const [title, setTitle] = useState(""),
     [url, setUrl] = useState(""),
     [date, setDate] = useState(""),
@@ -61,20 +65,18 @@ export function ClubMeetingsPanel({
       setUrl("");
       setDate("");
       setTime("");
+      setShowCreate(false);
     }
   }
   return (
     <ClubCard title="Reuniões">
       {club.meetings.length ? (
         club.meetings.map((m) => (
-          <View key={m.id} style={{ gap: 6 }}>
-            <ClubText>
-              {m.title} · {m.scheduledDate} {m.scheduledTime} (
-              {m.timeZone ?? "horário do clube"})
-            </ClubText>
+          <View key={m.id} style={{ gap: 9,padding:12,borderRadius:12,backgroundColor:palette.background }}>
+            <Text style={{color:palette.text,fontSize:16,fontWeight:'700'}}>{m.title}</Text><ClubText>{validCivilDate(m.scheduledDate)?displayCivilDate(m.scheduledDate):m.scheduledDate} · {m.scheduledTime}</ClubText><ClubText>{m.timeZone??'Horário do clube'}</ClubText>
             {httpsUrl(m.meetingUrl) && (
               <ClubAction
-                label="Abrir link da reunião"
+                variant="secondary" icon="open-outline" label="Abrir link da reunião"
                 onPress={() =>
                   void Linking.openURL(m.meetingUrl).catch(() =>
                     setError("Não foi possível abrir o link."),
@@ -89,6 +91,8 @@ export function ClubMeetingsPanel({
       )}
       {leader && (
         <>
+          <ClubAction variant="secondary" icon={showCreate?'close':'add-circle-outline'} label={showCreate?'Fechar formulário':'Novo encontro'} disabled={busy} onPress={()=>setShowCreate(v=>!v)}/>
+          {showCreate&&<>
           <ClubField
             label="Título da reunião"
             value={title}
@@ -102,20 +106,15 @@ export function ClubMeetingsPanel({
             autoCapitalize="none"
             maxLength={255}
           />
-          <ClubField
-            label="Data (AAAA-MM-DD)"
-            value={date}
-            onChangeText={setDate}
-            maxLength={10}
-          />
+          <DateField label="Data do encontro" value={date} onChange={setDate} disabled={busy}/>
           <ClubField
             label="Horário (HH:mm)"
             value={time}
             onChangeText={setTime}
             maxLength={5}
-          />
+          /></>}
           <ClubAction
-            label="Marcar reunião"
+            variant="primary" icon="calendar-outline" label="Marcar reunião"
             disabled={busy}
             onPress={() => void create()}
           />

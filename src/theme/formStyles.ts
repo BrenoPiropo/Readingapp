@@ -1,8 +1,10 @@
+import {useThemedStyles} from '@/src/theme/AppThemeProvider';
+import type {Palette} from '@/src/theme/tokens';
 import { StyleSheet } from 'react-native';
-import {palette,TOUCH_TARGET} from './tokens';
-export const styles=StyleSheet.create({
+import {TOUCH_TARGET} from './tokens';
+const makeStyles=(palette:Palette)=>StyleSheet.create({
  container:{flex:1,backgroundColor:palette.background},
- content:{flex:1,padding:24,gap:12},
+ content:{flex:1,padding:16,gap:12,width:'100%',maxWidth:580,alignSelf:'center'},
  backButton:{minHeight:TOUCH_TARGET,justifyContent:'center',alignSelf:'flex-start',paddingHorizontal:8},
  header:{marginBottom:20,gap:8},title:{fontSize:28,fontWeight:'800',color:palette.text},
  subtitle:{fontSize:16,color:palette.secondary},form:{gap:20},row:{gap:16},
@@ -14,3 +16,4 @@ export const styles=StyleSheet.create({
  star:{fontSize:32},saveButton:{backgroundColor:palette.accent,borderRadius:12,padding:16,minHeight:TOUCH_TARGET,alignItems:'center',justifyContent:'center',marginTop:12},
  saveButtonText:{color:palette.accentText,fontSize:18,fontWeight:'700',textAlign:'center'}
 });
+export function useStyles(){return useThemedStyles(makeStyles);}

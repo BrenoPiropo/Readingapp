@@ -10,13 +10,22 @@ appId: com.brenopiropo.readingapp
 - hideKeyboard
 - tapOn: "Entrar"
 - extendedWaitUntil:
-    visible: "Sua estante"
+    visible: "Início"
     timeout: 30000
 - tapOn: "Perfil da conta"
 - assertVisible: "Seu perfil"
+- tapOn: "Metas de leitura"
+- assertVisible: "Metas de leitura"
+- tapOn: "Voltar"
+- tapOn: "Estatísticas de leitura"
+- assertVisible: "Estatísticas"
+- tapOn: "Voltar"
 - tapOn: "Meu progresso e XP"
 - assertVisible: "Meu progresso e XP"
 - tapOn: "Voltar"
+- scrollUntilVisible:
+    element: "Sair da conta"
+    direction: DOWN
 - tapOn: "Sair da conta"
 - tapOn: "Sair"
 - extendedWaitUntil:

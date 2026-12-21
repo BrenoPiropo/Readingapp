@@ -1,10 +1,15 @@
+import {useThemedStyles,usePalette} from '@/src/theme/AppThemeProvider';
+import type {Palette} from '@/src/theme/tokens';
 import React from 'react';
 import { View,Text,StyleSheet } from 'react-native';
 import Svg,{Circle} from 'react-native-svg';
 import { ringGeometry } from '../src/services/progressPresentation';
-import { palette } from '../src/theme/tokens';
+
 
 export function ProgressRing({percentage,size=56,strokeWidth=5,label='Posição de leitura'}:{percentage:number;size?:number;strokeWidth?:number;label?:string}){
+  const palette=usePalette();
+  const styles=useStyles();
+
   const g=ringGeometry(percentage,size,strokeWidth);
   return <View accessible accessibilityRole="progressbar" accessibilityLabel={label}
     accessibilityValue={{min:0,max:100,now:g.displayPercent,text:g.displayPercent+'%'}} style={[styles.ring,{width:size,height:size}]}>
@@ -20,4 +25,5 @@ export function ProgressRing({percentage,size=56,strokeWidth=5,label='Posição 
     </View>
   </View>;
 }
-const styles=StyleSheet.create({ring:{alignItems:'center',justifyContent:'center'},center:{position:'absolute',left:'13%',right:'13%',alignItems:'center'},value:{fontWeight:'800',color:palette.accent,textAlign:'center'}});
+const makeStyles=(palette:Palette)=>StyleSheet.create({ring:{alignItems:'center',justifyContent:'center'},center:{position:'absolute',left:'13%',right:'13%',alignItems:'center'},value:{fontWeight:'800',color:palette.accent,textAlign:'center'}});
+function useStyles(){return useThemedStyles(makeStyles);}

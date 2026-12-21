@@ -1,10 +1,15 @@
+import {usePalette} from '@/src/theme/AppThemeProvider';
+import {useReducedMotion} from '@/src/theme/useMotion';
 import { socialEnabled } from '@/src/features/social/scope';
 import { SyncProvider } from '@/src/offline/SyncProvider';
 import { Stack } from 'expo-router';
-import { palette } from '@/src/theme/tokens';
+
 
 export default function PrivateLayout(){
-  return <SyncProvider><Stack initialRouteName="(tabs)" screenOptions={{headerShown:false,contentStyle:{backgroundColor:palette.background}}}>
+  const palette=usePalette();
+
+  const reduced=useReducedMotion();
+  return <SyncProvider><Stack initialRouteName="(tabs)" screenOptions={{headerShown:false,animation:reduced?"none":"default",contentStyle:{backgroundColor:palette.background}}}>
     <Stack.Screen name="(tabs)"/>
     <Stack.Screen name="book/[id]"/>
     <Stack.Screen name="create-book"/>
@@ -22,6 +27,8 @@ export default function PrivateLayout(){
       <Stack.Screen name="leaderboard"/>
     </Stack.Protected>
     <Stack.Screen name="xp"/>
+    <Stack.Screen name="reading-goals"/>
+    <Stack.Screen name="reading-stats"/>
     <Stack.Screen name="account-data"/>
     <Stack.Screen name="leadership"/>
   </Stack></SyncProvider>;

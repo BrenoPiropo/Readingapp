@@ -1,3 +1,5 @@
+import {useThemedStyles} from '@/src/theme/AppThemeProvider';
+import type {Palette} from '@/src/theme/tokens';
 import {Header,ProgressBar,Skeleton} from '@/components/ui';
 import {useSync} from '@/src/offline/SyncProvider';
 import React,{useCallback,useRef,useState} from 'react';
@@ -10,8 +12,10 @@ import {XpProfile} from '@/src/features/social/contracts';
 import {RequestError} from '@/components/RequestError';
 import {ProgressRing} from '@/components/ProgressRing';
 import {backOrReplace} from '@/src/services/navigation';
-import {palette} from '@/src/theme/tokens';
+
 export default function XpScreen(){
+  const styles=useStyles();
+
  const {confirmedRevision}=useSync();
  const router=useRouter(),gate=useRef(new LatestRequest<XpProfile>()).current,[state,setState]=useState<RequestState<XpProfile>>({status:'loading'});
  const load=useCallback(()=>gate.run(async signal=>(await api.get<XpProfile>('/gamification/profile',{signal})).data,setState),[gate]);
@@ -26,4 +30,5 @@ export default function XpScreen(){
  </>}
  </ScrollView></SafeAreaView>;
 }
-const styles=StyleSheet.create({screen:{flex:1,backgroundColor:palette.background},list:{padding:20,gap:12},card:{padding:16,backgroundColor:palette.surface,borderRadius:14,gap:10},button:{minHeight:48,justifyContent:'center'},title:{color:palette.text,fontSize:20,fontWeight:'700'},text:{color:palette.secondary},link:{color:palette.accent,fontWeight:'700'}});
+const makeStyles=(palette:Palette)=>StyleSheet.create({screen:{flex:1,backgroundColor:palette.background},list:{padding:20,gap:12,width:'100%',maxWidth:760,alignSelf:'center'},card:{padding:16,backgroundColor:palette.surface,borderRadius:14,gap:10},button:{minHeight:48,justifyContent:'center'},title:{color:palette.text,fontSize:20,fontWeight:'700'},text:{color:palette.secondary},link:{color:palette.accent,fontWeight:'700'}});
+function useStyles(){return useThemedStyles(makeStyles);}

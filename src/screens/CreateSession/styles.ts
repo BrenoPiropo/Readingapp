@@ -1,1 +1,1 @@
-export {styles} from '../../theme/formStyles';
+export {useStyles} from '../../theme/formStyles';

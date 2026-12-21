@@ -1,10 +1,14 @@
+import {useThemedStyles} from '@/src/theme/AppThemeProvider';
+import type {Palette} from '@/src/theme/tokens';
 import { Linking, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { palette } from '@/src/theme/tokens';
+
 import { backOrReplace } from '@/src/services/navigation';
 
 export default function PrivacyPolicy(){
+  const styles=useStyles();
+
  const router=useRouter();
  const support=process.env.EXPO_PUBLIC_SUPPORT_EMAIL;
  const contact=support && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(support) ? support : undefined;
@@ -22,4 +26,5 @@ export default function PrivacyPolicy(){
    {contact?<Pressable accessibilityRole="link" style={styles.button} onPress={()=>void Linking.openURL('mailto:'+contact).catch(()=>{})}><Text style={styles.link}>{contact}</Text></Pressable>:<Text style={styles.text}>Canal de atendimento ainda não configurado.</Text>}
  </ScrollView></SafeAreaView>;
 }
-const styles=StyleSheet.create({screen:{flex:1,backgroundColor:palette.background},body:{padding:20,gap:16,paddingBottom:40},title:{fontSize:26,fontWeight:'700',color:palette.text},heading:{fontSize:19,fontWeight:'700',color:palette.text},text:{fontSize:16,lineHeight:25,color:palette.secondary},button:{minHeight:48,justifyContent:'center'},link:{color:palette.accent,fontWeight:'600',fontSize:16}});
+const makeStyles=(palette:Palette)=>StyleSheet.create({screen:{flex:1,backgroundColor:palette.background},body:{padding:16,gap:16,paddingBottom:40,width:'100%',maxWidth:760,alignSelf:'center'},title:{fontSize:26,fontWeight:'700',color:palette.text},heading:{fontSize:19,fontWeight:'700',color:palette.text},text:{fontSize:16,lineHeight:25,color:palette.secondary},button:{minHeight:48,justifyContent:'center'},link:{color:palette.accent,fontWeight:'600',fontSize:16}});
+function useStyles(){return useThemedStyles(makeStyles);}

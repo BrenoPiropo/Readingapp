@@ -9,17 +9,26 @@ appId: com.brenopiropo.readingapp
 - hideKeyboard
 - tapOn: "Entrar"
 - extendedWaitUntil:
-    visible: "Minha estante"
+    visible: "Início"
     timeout: 30000
+- tapOn: "Sua estante"
+- assertVisible: "Minha estante"
+- assertNotVisible: "Meta de hoje"
 - scrollUntilVisible:
     element: "Adicionar"
     direction: DOWN
 - tapOn: "Adicionar"
+- scrollUntilVisible:
+    element: "Cadastrar livro manualmente"
+    direction: DOWN
 - tapOn: "Cadastrar livro manualmente"
 - tapOn: "Título"
 - inputText: "MVP-QA-${RUN_ID}"
 - tapOn: "Autor"
 - inputText: "QA Teste"
+- scrollUntilVisible:
+    element: "Total de páginas (confirme sua edição)"
+    direction: DOWN
 - tapOn: "Total de páginas (confirme sua edição)"
 - inputText: "120"
 - hideKeyboard
@@ -52,10 +61,22 @@ appId: com.brenopiropo.readingapp
 - tapOn: "Página inicial"
 - eraseText: 8
 - inputText: "1"
+- scrollUntilVisible:
+    element: "Página final"
+    direction: DOWN
 - tapOn: "Página final"
 - eraseText: 8
 - inputText: "9"
 - hideKeyboard
+- scrollUntilVisible:
+    element: "Calendário"
+    direction: DOWN
+- tapOn: "Calendário"
+- assertVisible: "Escolher data"
+- scrollUntilVisible:
+    element: "Cancelar"
+    direction: DOWN
+- tapOn: "Cancelar"
 - scrollUntilVisible:
     element:
       id: "save-reading-session"
@@ -84,6 +105,9 @@ appId: com.brenopiropo.readingapp
     direction: UP
 - tapOn: "Avaliar livro"
 - tapOn: "5 estrelas"
+- scrollUntilVisible:
+    element: "Resenha"
+    direction: DOWN
 - tapOn: "Resenha"
 - inputText: "Resenha de homologacao descartavel e privada."
 - hideKeyboard
@@ -98,6 +122,13 @@ appId: com.brenopiropo.readingapp
 - scrollUntilVisible:
     element: "Opções"
     direction: UP
+- tapOn: "Opções"
+- tapOn: "Excluir livro"
+- assertVisible: "Excluir livro permanentemente"
+- tapOn: "Cancelar"
+- assertVisible: "Editar livro"
+- tapOn: "Cancelar"
+- assertVisible: "Meu livro"
 - tapOn: "Opções"
 - tapOn: "Excluir livro"
 - tapOn: "Excluir"

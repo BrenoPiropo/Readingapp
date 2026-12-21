@@ -1,13 +1,15 @@
-import {Field,Button,Skeleton,Notice} from '@/components/ui';
+import {usePalette} from '@/src/theme/AppThemeProvider';
+import {useReducedMotion} from '@/src/theme/useMotion';
+import {Field,Button,Skeleton,Notice,Chip} from '@/components/ui';
 import {useDebounced} from '@/src/services/useDebounced';
 import {confirmDiscard} from '@/src/services/useUnsaved';
 import { useSync } from '../../offline/SyncProvider';
 import { socialEnabled } from '@/src/features/social/scope';
 import React, { useState,useCallback,useRef,useEffect } from 'react';
-import { View,Text,TouchableOpacity,FlatList,ActivityIndicator,Alert,StatusBar,Modal,ScrollView,TextInput,KeyboardAvoidingView,Platform,Pressable } from 'react-native';
+import { View,Text,TouchableOpacity,FlatList,ActivityIndicator,Alert,Modal,ScrollView,TextInput,KeyboardAvoidingView,Platform,Pressable } from 'react-native';
 import { useLocalSearchParams,useRouter,useFocusEffect } from 'expo-router';
 import api from '../../services/api';
-import { styles } from './styles';
+import { useStyles } from './styles';
 import { LatestRequest,RequestState } from '../../services/latestRequest';
 import { validateInsight,contentError,CONTENT_MAX,deletionNotice } from '../../services/contentRules';
 import { parsePage } from '../../services/readingRules';
@@ -15,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { HistoryFilterFields } from '../../../components/HistoryFilterFields';
 import { HistoryInsight,HistorySession,InsightOrder,SessionFilter,validateHistoryFilters,insightSessionLabel } from '../../services/historyPresentation';
 import { backOrReplace,bookRoute } from '../../services/navigation';
-import { palette,TOUCH_TARGET } from '../../theme/tokens';
+import {TOUCH_TARGET } from '../../theme/tokens';
 import { useCursorPage } from '../../services/useCursorPage';
 import { RequestError } from '../../../components/RequestError';
 
@@ -23,6 +25,10 @@ type Insight=HistoryInsight;
 interface BookContext {id:number;totalPages:number;insightCount:number}
 
 export function BookInsightsScreen(){
+  const palette=usePalette();
+  const styles=useStyles();
+
+  const reduced=useReducedMotion();
   const {bookId:rawId,sessionId:rawSession}=useLocalSearchParams();
   const bookId=parsePage(rawId);
   const router=useRouter();
@@ -92,16 +98,16 @@ export function BookInsightsScreen(){
   };
 
 
-  const chip=(label:string,selected:boolean,onPress:()=>void)=><Pressable accessibilityRole="button" accessibilityState={{selected}} onPress={onPress} style={{minHeight:TOUCH_TARGET,justifyContent:'center',padding:10,borderWidth:1,borderColor:selected?palette.accent:palette.border,borderRadius:10}}><Text style={{color:selected?palette.accent:palette.secondary,fontWeight:'600'}}>{label}</Text></Pressable>;
+  const chip=(label:string,selected:boolean,onPress:()=>void)=><Chip label={label} selected={selected} onPress={onPress}/>;
   return <SafeAreaView style={styles.container} edges={['top','bottom','left','right']}>
-    <StatusBar barStyle="light-content" backgroundColor="#0B0F1A"/>
+    
     <View style={styles.header}>
       <TouchableOpacity accessibilityRole="button" onPress={back} style={{padding:12,minHeight:TOUCH_TARGET,justifyContent:"center"}}><Text style={styles.backText}>Voltar</Text></TouchableOpacity>
       <Text accessibilityRole="header" style={[styles.headerTitle,{flex:1,textAlign:"center"}]}>Anotações</Text>
     </View>
     {state.status==='loading'&&<View style={styles.loadingCenter}><Skeleton rows={3}/></View>}
     {state.status==='error'&&<RequestError message={state.message} retry={fetchInsights}/>}
-    {state.status==='success'&&<FlatList keyboardShouldPersistTaps="handled" data={visible} keyExtractor={item=>String(item.id)} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}
+    {state.status==='success'&&<FlatList importantForAccessibility={selectedInsight?"no-hide-descendants":"auto"} keyboardShouldPersistTaps="handled" data={visible} keyExtractor={item=>String(item.id)} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}
       ListHeaderComponent={<View style={{gap:10}}>
         <Field label="Buscar anotações" value={search} onChangeText={setSearch} placeholder="Palavra ou trecho" maxLength={120}/>
         <Button label={showFilters?"Ocultar filtros":"Filtrar anotações"} variant="secondary" onPress={()=>setShowFilters(v=>!v)}/>
@@ -131,7 +137,7 @@ export function BookInsightsScreen(){
           <Text style={{color:palette.accent,marginTop:6}}>Editar ou excluir</Text>
         </View>
       </TouchableOpacity>}/>}
-    <Modal animationType="fade" transparent visible={selectedInsight!==null} onRequestClose={handleClose}>
+    <Modal animationType={reduced?"none":"fade"} transparent visible={selectedInsight!==null} onRequestClose={handleClose}>
       <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{flex:1}}><SafeAreaView style={styles.modalOverlay}><View style={styles.modalContent} accessibilityViewIsModal>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>{isEditing?'Editar anotação':'Detalhe da anotação'}</Text>
@@ -139,14 +145,13 @@ export function BookInsightsScreen(){
         </View>
         <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
           {isEditing?<View>
-            <Text style={{color:'#CBD5E1',marginBottom:5}}>Página de referência (opcional)</Text>
+            <Text style={{color:palette.secondary,marginBottom:5}}>Página de referência (opcional)</Text>
             <TextInput accessibilityLabel="Página de referência" style={[styles.editInput,{minHeight:48,marginBottom:10}]} keyboardType="numeric" value={editedPage} onChangeText={setEditedPage} editable={!actionLoading}/>
-            <Text style={{color:'#CBD5E1',marginBottom:5}}>Anotação</Text>
+            <Text style={{color:palette.secondary,marginBottom:5}}>Anotação</Text>
             <TextInput accessibilityLabel="Anotação" style={styles.editInput} multiline value={editedContent} onChangeText={setEditedContent} editable={!actionLoading} maxLength={CONTENT_MAX*2}/>
             <Text style={{color:palette.secondary}}>{[...editedContent].length} / {CONTENT_MAX} caracteres</Text>
-            {selectedInsight?.isPublic&&<Text style={{color:'#94A3B8',marginTop:8}}>Ao editar, a anotação volta a ser privada.</Text>}
+            {selectedInsight?.isPublic&&<Text style={{color:palette.muted,marginTop:8}}>Ao editar, a anotação volta a ser privada.</Text>}
           </View>:<Text style={styles.modalText}>{selectedInsight?.content}</Text>}
-        </ScrollView>
         <View style={styles.modalFooter}><Text style={styles.modalDate}>{selectedInsight?.createdAt?new Date(selectedInsight.createdAt).toLocaleDateString('pt-BR',{timeZone:'UTC'}):''}</Text>
           {selectedInsight?.page!=null&&<Text style={styles.insightPage}>Pág. {selectedInsight.page}</Text>}
         </View>
@@ -154,13 +159,14 @@ export function BookInsightsScreen(){
         <View style={styles.actionButtonsContainer}>
           {isEditing?<>
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.cancelBtn]} disabled={actionLoading} onPress={()=>confirmDiscard(editedContent!==selectedInsight?.content||editedPage!==(selectedInsight?.page==null?"":String(selectedInsight.page)),cancelEdit)}><Text style={styles.cancelBtnText}>Cancelar</Text></TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.saveBtn]} disabled={actionLoading} onPress={save}>{actionLoading?<ActivityIndicator color="#0B0F1A"/>:<Text style={styles.saveBtnText}>Salvar</Text>}</TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.saveBtn]} disabled={actionLoading} onPress={save}>{actionLoading?<ActivityIndicator color={palette.accentText}/>:<Text style={styles.saveBtnText}>Salvar</Text>}</TouchableOpacity>
           </>:<>
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.deleteBtn]} disabled={actionLoading} onPress={remove}><Text style={styles.deleteBtnText}>Excluir</Text></TouchableOpacity>
             {(socialEnabled||selectedInsight?.isPublic)&&<TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={share}><Text style={styles.editBtnText}>{selectedInsight?.isPublic?"Tornar privada":"Publicar"}</Text></TouchableOpacity>}
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={()=>setIsEditing(true)}><Text style={styles.editBtnText}>Editar</Text></TouchableOpacity>
           </>}
         </View>
+        </ScrollView>
       </View></SafeAreaView></KeyboardAvoidingView>
     </Modal>
   </SafeAreaView>;

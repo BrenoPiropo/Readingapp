@@ -10,10 +10,12 @@ import {
   ClubError,
   ClubLoading,
   ClubText,
-  styles,
+  useClubStyles,
 } from "@/src/features/social/components/ClubUI";
 type RankRow = { id: number; name: string; totalXp: number };
 export default function Leaderboard() {
+  const styles=useClubStyles();
+
   const router = useRouter(),
     [rows, setRows] = useState<RankRow[]>([]),
     [loading, setLoading] = useState(true),
@@ -51,7 +53,7 @@ export default function Leaderboard() {
         onRefresh={() => void load()}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
-            <ClubAction label="Voltar" onPress={() => router.back()} />
+            <ClubAction variant="ghost" icon="chevron-back" compact label="Voltar" onPress={() => router.back()} />
             <Text style={styles.heading}>Ranking de leitores</Text>
             <ClubText>
               Participam apenas perfis que autorizaram a visibilidade pública.
@@ -63,7 +65,7 @@ export default function Leaderboard() {
           loading ? (
             <ClubLoading />
           ) : error ? (
-            <ClubAction label="Tentar novamente" onPress={() => void load()} />
+            <ClubAction variant="secondary" icon="refresh-outline" label="Tentar novamente" onPress={() => void load()} />
           ) : (
             <ClubText>Nenhum leitor no ranking.</ClubText>
           )

@@ -1,9 +1,11 @@
+import {usePalette} from '@/src/theme/AppThemeProvider';
+import {useBody} from '@/components/ui';
 import {DateField} from '@/components/DateField';
 import React,{useEffect,useRef,useState} from 'react';
 import {ScrollView,KeyboardAvoidingView,Platform,Text,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams,useRouter} from 'expo-router';
-import {Button,Card,Field,Header,Notice,Skeleton,ui} from '@/components/ui';
+import {Button,Card,Field,Header,Notice,Skeleton,useUI} from '@/components/ui';
 import {useSync} from '@/src/offline/SyncProvider';
 import {SessionSubmission} from '@/src/services/sessionSubmission';
 import {civilToday,parsePage,isCivilDate} from '@/src/services/readingRules';
@@ -12,8 +14,12 @@ import {backOrReplace,bookRoute} from '@/src/services/navigation';
 import {useUnsaved} from '@/src/services/useUnsaved';
 import api from '@/src/services/api';
 import {requestError} from '@/src/services/latestRequest';
-import {palette} from '@/src/theme/tokens';
+
 export function CreateSessionScreen(){
+  const palette=usePalette();
+  const ui=useUI();
+
+ const body=useBody(true);
  const params=useLocalSearchParams<{bookId:string;totalPages:string;currentPage?:string;title?:string;sessionId?:string}>(),router=useRouter(),{enqueue}=useSync();
  const id=parsePage(params.bookId),total=parsePage(params.totalPages),sessionId=parsePage(params.sessionId);
  const defaults={start:total?nextPage(Number(params.currentPage)||0,total):'',end:'',date:civilToday(),duration:''};
@@ -30,7 +36,7 @@ export function CreateSessionScreen(){
  const set=(field:keyof typeof draft)=>(value:string)=>{setDraft(old=>({...old,[field]:value}));setError('');};
  let count=0;try{if(total){const f=sessionFields(draft.start,draft.end,draft.date,draft.duration,total);count=f.endPage-f.startPage+1;}}catch{}
  async function save(){if(lock.current||!ready||!id||!total)return;setSubmitted(true);setError('');try{const f=sessionFields(draft.start,draft.end,draft.date,draft.duration,total);lock.current=true;setBusy(true);if(sessionId)await api.patch('/sessions/'+sessionId,f);else await submission.submit(id,f.startPage,f.endPage,(payload,key)=>enqueue({kind:'session',payload,key}),{readAt:f.readAt,durationMinutes:f.durationMinutes});allow();back();}catch(e){setError(lock.current?requestError(e):(e instanceof Error?e.message:'Confira os campos.'));}finally{lock.current=false;setBusy(false);}}
- return <SafeAreaView style={ui.screen}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}><ScrollView contentContainerStyle={ui.body} keyboardShouldPersistTaps="handled">
+ return <SafeAreaView style={ui.screen}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}><ScrollView contentContainerStyle={body} keyboardShouldPersistTaps="handled">
  <Header title={sessionId?'Editar sessão':'Registrar leitura'} subtitle={params.title||'Informe seu intervalo de leitura'} onBack={back}/>
  {!id||!total?<Notice error text="Livro inválido. Volte aos detalhes."/>:loadError?<><Notice error text={loadError}/><Button label="Tentar novamente" onPress={()=>setAttempt(n=>n+1)}/></>:!ready?<Skeleton/>:<>
  <Card><Text style={ui.muted}>Total da edição: {total} páginas</Text><Field label="Página inicial" error={startError} keyboardType="number-pad" value={draft.start} onChangeText={set('start')} editable={!busy}/>
