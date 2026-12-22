@@ -5,7 +5,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {useRouter} from 'expo-router';
 import {Header,SettingsGroup,SettingsRow,EmptyState,Button,Notice,Skeleton,useBody,useUI} from '@/components/ui';
 import {BookCover} from '@/components/BookCover';
-import {ReaderAvatar} from '@/src/features/social/components/ClubIdentity';
+import {ReaderAvatar,ReaderLink} from '@/src/features/social/components/ClubIdentity';
 import {usePalette,useThemedStyles} from '@/src/theme/AppThemeProvider';
 import type {Palette} from '@/src/theme/tokens';
 import {useCursorPage} from '@/src/services/useCursorPage';
@@ -19,7 +19,7 @@ const FeedCard=React.memo(function FeedCard({item}:{item:FeedPost}){
  const review=item.type==='resenha',long=item.content.length>260;
  const when=new Date(item.createdAt),date=Number.isNaN(when.getTime())?'':when.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'});
  return <MotionView fadeOnly layoutMotion><View style={styles.card}>
-  <View style={styles.authorRow}><ReaderAvatar name={item.user.name}/><View style={{flex:1,minWidth:0,gap:3}}><Text style={styles.name}>{item.user.name}</Text>{!!date&&<Text style={styles.secondary}>{date}</Text>}</View><View style={styles.type}><Ionicons name={review?'star-outline':'create-outline'} size={15} color={p.accent} accessible={false}/><Text style={styles.typeText}>{review?'Resenha':'Anotação'}</Text></View></View>
+  <View style={styles.authorRow}><ReaderLink id={item.user.id} name={item.user.name} style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}><ReaderAvatar name={item.user.name} url={item.user.avatarUrl}/><View style={{flex:1,minWidth:0,gap:3}}><Text style={styles.name}>{item.user.name}</Text>{!!date&&<Text style={styles.secondary}>{date}</Text>}</View></ReaderLink><View style={styles.type}><Ionicons name={review?'star-outline':'create-outline'} size={15} color={p.accent} accessible={false}/><Text style={styles.typeText}>{review?'Resenha':'Anotação'}</Text></View></View>
   <View style={styles.book}><BookCover book={item.book} style={{width:56,height:81,borderRadius:7}} size="M"/><View style={{flex:1,minWidth:0,gap:5}}><Text style={styles.bookTitle}>{item.book.title}</Text><Text style={styles.secondary}>{item.book.author}</Text>{review&&<View accessible accessibilityLabel={'Nota '+item.rating+' de 5'} style={styles.stars}>{Array.from({length:5},(_,i)=><Ionicons key={i} name={i<item.rating?'star':'star-outline'} size={17} color={p.accent} accessible={false}/>)}</View>}</View></View>
   <Text style={styles.content} numberOfLines={long&&!expanded?5:undefined}>{item.content}</Text>
   {long&&<Button label={expanded?'Mostrar menos':'Ler mais'} variant="ghost" icon={expanded?'chevron-up':'chevron-down'} onPress={()=>setExpanded(v=>!v)}/>}

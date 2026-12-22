@@ -54,6 +54,15 @@ test('search rejects invalid work keys and deduplicates; API outage is not repor
   const results=await searchBooks('unique query');assert.equal(results.length,1);assert.equal(results[0].key,'/works/OL77W');
   respond=async()=>{throw Error('network down');};await assert.rejects(searchBooks('another query'),/network down/);
 });
+test('Portuguese is preferred without excluding foreign works, preserving provider relevance within each group',async()=>{
+  respond=async(route,{params})=>{assert.equal(route,'/search.json');assert.equal(params.lang,'pt');assert.match(params.fields,/language/);assert.equal(params.q,'mixed language title');return {data:{docs:[
+    {key:'OL100W',title:'English first',language:['eng']},{key:'OL101W',title:'Portuguese one',language:['por']},
+    {key:'OL102W',title:'Unknown language'},{key:'OL103W',title:'Brazil',language:['pt-BR']},{key:'OL104W',title:'Portuguese two',language:['pt','eng']},
+  ]}};};
+  const results=await searchBooks('mixed language title');assert.deepEqual(results.map(x=>x.title),['Brazil','Portuguese one','Portuguese two','English first','Unknown language']);
+  respond=async()=>({data:{entries:[{key:'/books/OL100M',title:'English',languages:[{key:'/languages/eng'}]},{key:'/books/OL101M',title:'Portuguese',languages:[{key:'/languages/por'}]}]}});
+  assert.deepEqual((await searchBookEditions(results[0])).map(x=>x.title),['Portuguese','English']);
+});
 test('cover candidates request 404 for missing images, retain edition identity, ignore invalid IDs and deduplicate',()=>{
   assert.deepEqual(coverCandidates({coverUrl:'https://covers.openlibrary.org/b/isbn/9780547928227-M.jpg',isbn:'9780547928227',editionKey:'OL123M'},'S'),[
     'https://covers.openlibrary.org/b/isbn/9780547928227-S.jpg?default=false',

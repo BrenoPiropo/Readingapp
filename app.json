@@ -29,6 +29,7 @@
     },
     "plugins": [
       "expo-router",
+      ["expo-image-picker", {"photosPermission":"Permitir ao Lethe escolher fotos de perfil e capas de clubes.","cameraPermission":false,"microphonePermission":false}],
       [
         "expo-splash-screen",
         {

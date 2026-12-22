@@ -5,6 +5,7 @@ export interface ClubSummary {
   description: string | null;
   visibility: "PUBLIC" | "PRIVATE";
   memberCount: number;
+  isMember: boolean;
   readingPeriod: "WEEKLY" | "MONTHLY";
   avatarUrl: string | null;
   coverUrl: string | null;
@@ -13,7 +14,7 @@ export interface ClubMember {
   id: string;
   userId: number;
   role: "LEADER" | "MEMBER";
-  user?: { id: number; name: string };
+  user?: { id: number; name: string; avatarUrl?:string|null };
 }
 export interface ClubBook {
   id: string;
@@ -27,6 +28,9 @@ export interface ClubGoal {
   id: string;
   description: string;
   deadline: string;
+  goalType?: 'pages'|'chapters'|'minutes'|null;
+  amount?: number|null;
+  startDate?: string|null;
   completedUserIds: number[];
 }
 export interface ClubMeeting {
@@ -42,11 +46,12 @@ export interface ClubMessage {
   userId: number;
   content: string;
   createdAt: string;
-  user?: { id: number; name: string };
+  user?: { id: number; name: string; avatarUrl?:string|null };
 }
 export interface ClubRank {
   userId: number;
   name: string;
+  avatarUrl?:string|null;
   currentPage: number;
   percentage: number;
 }
@@ -94,4 +99,17 @@ export function validCivilDate(value: string) {
 }
 export function validInvite(value: string) {
   return /^[A-F0-9]{12}$/.test(value.trim().toUpperCase());
+}
+
+export const goalUnits={pages:'páginas',chapters:'capítulos',minutes:'minutos'} as const;
+export function goalDeadline(start:string,period:ClubSummary['readingPeriod']):string{
+  if(!validCivilDate(start))return '';
+  const date=new Date(start+'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate()+(period==='WEEKLY'?6:29));
+  return date.toISOString().slice(0,10);
+}
+export function clubCoverPath(url:string){return /^\/clubs\/[a-f0-9-]{36}\/cover\?v=[a-f0-9]{16}$/i.test(url);}
+export function safeWebLink(raw:string):string|null{
+  const url=raw.trim();
+  return /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?(?:[/?#][^\s]*)?$/i.test(url)&&!/[\\\u0000-\u001f]/.test(url)?url:null;
 }

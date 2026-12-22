@@ -11,7 +11,8 @@ import {ClubAction,ClubError,ClubLoading,useClubStyles} from '@/src/features/soc
 import {ClubReadingPanel} from '@/src/features/social/components/ClubReadingPanel';
 import {ClubMeetingsPanel} from '@/src/features/social/components/ClubMeetingsPanel';
 import {ClubGoalsPanel,ClubManagementPanel} from '@/src/features/social/components/ClubManagementPanel';
-import {ClubAvatar,ClubMeta} from '@/src/features/social/components/ClubIdentity';
+import {ClubAvatar,ClubMeta,ClubCover} from '@/src/features/social/components/ClubIdentity';
+import {ClubCoverEditor} from '@/src/features/social/components/ClubCoverEditor';
 import {usePalette,useThemedStyles} from '@/src/theme/AppThemeProvider';
 import type {Palette} from '@/src/theme/tokens';
 import {Header} from '@/components/ui';
@@ -40,13 +41,15 @@ export default function ClubScreen(){
   finally{setBusy(false);lock.current=false;}
  }
  const current=club&&club.id===id&&owner.current===user?.id?club:null;
- const leader=!!current?.members.some(m=>m.userId===user?.id&&m.role==='LEADER');
+ const leader=!!current?.members.some(m=>Number(m.userId)===user?.id&&m.role==='LEADER');
  const panel=(key:Tab,children:React.ReactNode)=><View key={key} style={tab===key?local.panel:{display:'none'}} accessibilityElementsHidden={tab!==key} importantForAccessibility={tab===key?'auto':'no-hide-descendants'}>{children}</View>;
  return <SafeAreaView style={styles.screen}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={refreshing&&!!current} onRefresh={()=>void load()} tintColor={palette.accent} colors={[palette.accent]}/> }>
   <Header title="Meu clube" onBack={()=>backOrReplace(router,'/clubs-tab')}/>
   <ClubError message={error}/>
   {!current||!user?(error?<ClubAction variant="secondary" icon="refresh-outline" label="Tentar novamente" onPress={()=>void load()}/>:<ClubLoading/>):<>
    <View style={local.hero}>
+    <ClubCover url={current.coverUrl}/>
+    {leader&&<ClubCoverEditor club={current} busy={busy} run={run}/>}
     <View style={local.identity}><ClubAvatar url={current.avatarUrl??current.coverUrl} size={76}/><View style={{flex:1,minWidth:0,gap:6}}><Text accessibilityRole="header" style={local.name}>{current.name}</Text><Text style={local.genre}>{current.genre}{leader?' · Você lidera o clube':''}</Text></View></View>
     <View style={local.meta}><ClubMeta icon={current.visibility==='PRIVATE'?'lock-closed-outline':'globe-outline'} label={current.visibility==='PRIVATE'?'Privado':'Público'}/><ClubMeta icon="people-outline" label={`${current.members.length} ${current.members.length===1?'membro':'membros'}`}/><ClubMeta icon="calendar-outline" label={current.readingPeriod==='WEEKLY'?'Semanal':'Mensal'}/></View>
     {!!current.description&&<><Text style={styles.text} numberOfLines={current.description.length>180&&!showDescription?3:undefined}>{current.description}</Text>{current.description.length>180&&<ClubAction variant="ghost" compact icon={showDescription?'chevron-up':'chevron-down'} label={showDescription?'Mostrar menos':'Sobre o clube'} onPress={()=>setShowDescription(v=>!v)}/>}</>}

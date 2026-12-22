@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import { BookCover } from '@/components/BookCover';
 import {ProgressBar} from '@/components/ui';
 import {usePalette} from '@/src/theme/AppThemeProvider';
-import {ReaderAvatar} from './ClubIdentity';
+import {ReaderAvatar,ReaderLink} from './ClubIdentity';
 import { ClubDetail, wholeNumber } from "../clubContracts";
 import { ClubAction, ClubCard, ClubField, ClubText, ClubError } from "./ClubUI";
 import api from "@/src/services/api";
@@ -153,7 +153,7 @@ export function ClubReadingPanel({
         {rank.length ? (
           rank.map((r, i) => (
             <View key={r.userId} style={{flexDirection:'row',alignItems:'center',gap:10,padding:10,backgroundColor:palette.background,borderRadius:12}}>
-              <Text style={{fontWeight:'700',color:palette.accent,minWidth:18}}>{i+1}</Text><ReaderAvatar name={r.name} size={36}/><View style={{flex:1,minWidth:0,gap:4}}><Text style={{fontWeight:'700',color:palette.text}}>{r.name}{r.userId===userId?' · Você':''}</Text><ClubText>{r.currentPage} páginas</ClubText><ProgressBar value={r.percentage}/></View><Text style={{color:palette.accent,fontWeight:'700'}}>{Math.floor(r.percentage)}%</Text>
+              <Text style={{fontWeight:'700',color:palette.accent,minWidth:18}}>{i+1}</Text><ReaderLink id={r.userId} name={r.name} style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}><ReaderAvatar name={r.name} url={r.avatarUrl} size={36}/><View style={{flex:1,minWidth:0,gap:4}}><Text style={{fontWeight:'700',color:palette.text}}>{r.name}{r.userId===userId?' · Você':''}</Text><ClubText>{r.currentPage} páginas</ClubText><ProgressBar value={r.percentage}/></View></ReaderLink><Text style={{color:palette.accent,fontWeight:'700'}}>{Math.floor(r.percentage)}%</Text>
             </View>
           ))
         ) : (

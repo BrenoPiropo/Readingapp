@@ -3,7 +3,7 @@ import type {Palette} from '@/src/theme/tokens';
 import {layoutMetrics} from '@/src/theme/responsive';
 import {Button,Header,Skeleton,ProgressBar,EmptyState} from '@/components/ui';
 import {Ionicons} from '@expo/vector-icons';
-import { socialEnabled } from '@/src/features/social/scope';
+import { communityEnabled } from '@/src/features/social/scope';
 import React,{useState,useCallback,useRef} from 'react';
 import { View,Text,Pressable,ScrollView,ActivityIndicator,RefreshControl,Alert,StyleSheet,useWindowDimensions } from 'react-native';
 import { useLocalSearchParams,useRouter,useFocusEffect } from 'expo-router';
@@ -129,7 +129,7 @@ export function BookDetailsScreen(){
         </View>
         {activeTab==='overview'&&<View style={styles.card}><Text style={styles.text}>Histórico: {book.sessionCount} sessões</Text><Text style={styles.text}>Anotações: {book.insightCount}</Text></View>}
         {activeTab==='review'&&(book.review?<View style={styles.card}><View accessible accessibilityLabel={'Nota '+book.review.rating+' de 5'} style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:4}}>{[1,2,3,4,5].map(star=><Ionicons key={star} accessible={false} name={star<=book.review!.rating?'star':'star-outline'} size={22} color={palette.warning}/>)}<Text style={[styles.rating,{marginLeft:6}]}>{book.review.rating}/5</Text></View>
-          <Text style={styles.text}>{book.review.content}</Text>{(socialEnabled||book.review.isPublic)&&<Action label={book.review.isPublic?"Tornar resenha privada":"Publicar resenha"} onPress={()=>shareReview(book.review!)}/>}<Action label="Excluir resenha" danger disabled={deletingData} onPress={()=>remove('/reviews/'+book.review!.id,'review')}/></View>
+          <Text style={styles.text}>{book.review.content}</Text>{(communityEnabled||book.review.isPublic)&&<Action label={book.review.isPublic?"Tornar resenha privada":"Publicar resenha"} onPress={()=>shareReview(book.review!)}/>}<Action label="Excluir resenha" danger disabled={deletingData} onPress={()=>remove('/reviews/'+book.review!.id,'review')}/></View>
           :<Text style={styles.empty}>Você ainda não avaliou este livro.</Text>)}
         {activeTab==='insights'&&<>
           {notePage.loading&&<Skeleton rows={2} label="Carregando anotações"/>}{notePage.error&&<RequestError message={notePage.error} retry={notePage.refresh}/>}

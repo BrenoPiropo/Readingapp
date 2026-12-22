@@ -33,5 +33,6 @@ export function useCursorPage<T extends {id:string|number}>(path:string,enabled=
   finally{if(active.current===controller){active.current=null;setLoading(false);}}
  },[path,enabled]);
  useFocusEffect(useCallback(()=>{void load(true);return()=>{active.current?.abort();active.current=null;};},[load,confirmedRevision]));
- return {items,cursor,loading,error,refresh:()=>void load(true),more:()=>void load(false)};
+ const matches=previousPath.current===path;
+ return {items:enabled&&matches?items:[],cursor:enabled&&matches?cursor:null,loading:enabled&&(!matches||loading),error:matches?error:null,refresh:()=>void load(true),more:()=>void load(false)};
 }

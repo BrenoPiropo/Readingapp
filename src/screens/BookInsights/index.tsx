@@ -4,7 +4,7 @@ import {Field,Button,Skeleton,Notice,Chip} from '@/components/ui';
 import {useDebounced} from '@/src/services/useDebounced';
 import {confirmDiscard} from '@/src/services/useUnsaved';
 import { useSync } from '../../offline/SyncProvider';
-import { socialEnabled } from '@/src/features/social/scope';
+import { communityEnabled } from '@/src/features/social/scope';
 import React, { useState,useCallback,useRef,useEffect } from 'react';
 import { View,Text,TouchableOpacity,FlatList,ActivityIndicator,Alert,Modal,ScrollView,TextInput,KeyboardAvoidingView,Platform,Pressable } from 'react-native';
 import { useLocalSearchParams,useRouter,useFocusEffect } from 'expo-router';
@@ -162,7 +162,7 @@ export function BookInsightsScreen(){
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.saveBtn]} disabled={actionLoading} onPress={save}>{actionLoading?<ActivityIndicator color={palette.accentText}/>:<Text style={styles.saveBtnText}>Salvar</Text>}</TouchableOpacity>
           </>:<>
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.deleteBtn]} disabled={actionLoading} onPress={remove}><Text style={styles.deleteBtnText}>Excluir</Text></TouchableOpacity>
-            {(socialEnabled||selectedInsight?.isPublic)&&<TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={share}><Text style={styles.editBtnText}>{selectedInsight?.isPublic?"Tornar privada":"Publicar"}</Text></TouchableOpacity>}
+            {(communityEnabled||selectedInsight?.isPublic)&&<TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={share}><Text style={styles.editBtnText}>{selectedInsight?.isPublic?"Tornar privada":"Publicar"}</Text></TouchableOpacity>}
             <TouchableOpacity accessibilityRole="button" style={[styles.actionBtn,styles.editBtn]} disabled={actionLoading} onPress={()=>setIsEditing(true)}><Text style={styles.editBtnText}>Editar</Text></TouchableOpacity>
           </>}
         </View>

@@ -32,6 +32,8 @@ export default function AccountDataScreen(){
  <Text style={styles.text}>Suas anotações e resenhas são privadas. A exportação inclui seus registros confirmados no servidor.</Text>
  {items.length>0&&<Text style={styles.text}>Ha registros pendentes neste dispositivo que ainda nao fazem parte da exportacao.</Text>}
  <Button label="Ler aviso de privacidade" icon="document-text-outline" variant="secondary" disabled={busy} onPress={()=>router.push('/privacy-policy' as import("expo-router").Href)}/>
+ <Button label="Gerenciar participação no ranking" icon="trophy-outline" variant="secondary" disabled={busy} onPress={()=>router.push('/leaderboard')}/>
+ <Button label="Privacidade do perfil e estante" icon="person-outline" variant="secondary" disabled={busy} onPress={()=>router.push('/edit-profile')}/>
  <Button label="Exportar meus dados" icon="download-outline" variant="secondary" disabled={busy} onPress={exportData}/>
  <View style={styles.card}><Text accessibilityRole="header" style={styles.title}>Excluir conta</Text><Text style={styles.text}>Confirme a senha atual. Lideres precisam resolver a lideranca dos clubes antes de excluir.</Text>
  <Field label="Senha atual" secureTextEntry autoCapitalize="none" autoComplete="current-password" value={password} editable={!busy} onChangeText={setPassword}/>

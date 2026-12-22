@@ -1,6 +1,6 @@
 import {usePalette} from '@/src/theme/AppThemeProvider';
 import {useReducedMotion} from '@/src/theme/useMotion';
-import { socialEnabled } from '@/src/features/social/scope';
+import { socialEnabled,communityEnabled } from '@/src/features/social/scope';
 import { SyncProvider } from '@/src/offline/SyncProvider';
 import { Stack } from 'expo-router';
 import {motion} from '@/src/theme/motion';
@@ -20,13 +20,17 @@ export default function PrivateLayout(){
     <Stack.Screen name="book-insights"/>
     <Stack.Screen name="create-review"/>
   <Stack.Screen name="sync"/>
-    <Stack.Protected guard={socialEnabled}>
+    <Stack.Protected guard={communityEnabled}>
       <Stack.Screen name="feed"/>
+    </Stack.Protected>
+    <Stack.Protected guard={socialEnabled}>
       <Stack.Screen name="clubs"/>
       <Stack.Screen name="club/[id]/index"/>
       <Stack.Screen name="club/[id]/messages"/>
-      <Stack.Screen name="leaderboard"/>
     </Stack.Protected>
+    <Stack.Screen name="leaderboard"/>
+    <Stack.Screen name="reader/[id]"/>
+    <Stack.Screen name="edit-profile"/><Stack.Screen name="blocked-readers"/>
     <Stack.Screen name="xp"/>
     <Stack.Screen name="reading-goals"/>
     <Stack.Screen name="reading-stats"/>

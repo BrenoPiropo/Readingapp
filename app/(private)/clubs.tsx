@@ -4,6 +4,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {useRouter,Href} from 'expo-router';
 import {useCursorPage} from '@/src/services/useCursorPage';
+import {useSession} from '@/src/auth/SessionProvider';
 import api from '@/src/services/api';
 import {requestError} from '@/src/services/latestRequest';
 import {ClubDraft,ClubSummary,validInvite,validateClubDraft} from '@/src/features/social/clubContracts';
@@ -22,6 +23,10 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
  const [mine,setMine]=useState(true),[panel,setPanel]=useState<'create'|'invite'|null>(null);
  const [draft,setDraft]=useState(initial),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
  const lock=useRef(false),page=useCursorPage<ClubSummary>(mine?'/clubs/mine/page':'/clubs/page');
+ const {user}=useSession();
+ const [joined,setJoined]=useState<Record<string,boolean>>({});
+ const memberKey=(id:string)=>`${user?.id}:${id}`;
+ React.useEffect(()=>{if(!page.loading&&!page.error)setJoined({});},[page.items,page.loading,page.error]);
  const open=(id:string)=>router.push(('/club/'+encodeURIComponent(id)) as Href);
  async function action(run:()=>Promise<void>){
   if(lock.current)return;lock.current=true;setBusy(true);setError(null);
@@ -39,7 +44,7 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
   <FlatList data={page.items} keyExtractor={c=>c.id} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled"
    refreshControl={<RefreshControl refreshing={page.loading} onRefresh={page.refresh} tintColor={palette.accent} colors={[palette.accent]}/>}
    ListHeaderComponent={<View style={{gap:16}}>
-    <Header title="Clubes" subtitle="Encontre leitores e compartilhe histórias." onBack={embedded?undefined:()=>backOrReplace(router,'/clubs-tab')} right={<ClubAction variant="secondary" icon="chatbubbles-outline" label="Feed" onPress={()=>router.push('/feed')}/>}/>
+    <Header title="Clubes" subtitle="Encontre leitores e compartilhe histórias." onBack={embedded?undefined:()=>backOrReplace(router,'/clubs-tab')} right={<ClubAction variant="secondary" icon="trophy-outline" label="Ranking" onPress={()=>router.push('/leaderboard')}/>}/>
     <View style={{gap:8,flexDirection:compact?'column':'row'}}>
      <View style={{flexGrow:1,flexBasis:compact?undefined:0}}><ClubAction variant={panel==='create'?'secondary':'primary'} icon={panel==='create'?'close':'add-circle-outline'} label={panel==='create'?'Fechar cadastro':'Criar clube'} disabled={busy} onPress={()=>{setPanel(panel==='create'?null:'create');setError(null);}}/></View>
      <View style={{flexGrow:1,flexBasis:compact?undefined:0}}><ClubAction variant="secondary" icon={panel==='invite'?'close':'key-outline'} label={panel==='invite'?'Fechar convite':'Entrar com convite'} disabled={busy} onPress={()=>{setPanel(panel==='invite'?null:'invite');setError(null);}}/></View>
@@ -54,7 +59,7 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
      <ClubSegment label="Período de leitura" value={draft.readingPeriod} options={[{value:'WEEKLY',label:'Semanal'},{value:'MONTHLY',label:'Mensal'}]} onChange={readingPeriod=>setDraft(d=>({...d,readingPeriod}))} disabled={busy}/>
      <ClubAction variant="primary" icon="checkmark-circle-outline" label="Salvar clube" onPress={create} busy={busy}/>
     </ClubCard></MotionView>}
-    {panel==='invite'&&<MotionView duration={motion.modal} animateExit><ClubCard title="Convite privado"><ClubField label="Código de convite" placeholder="12 caracteres" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={12}/><ClubAction variant="primary" icon="enter-outline" label="Entrar no clube" busy={busy} onPress={joinPrivate}/></ClubCard></MotionView>}
+    {panel==='invite'&&<MotionView duration={motion.modal} animateExit><ClubCard title="Entrar com chave"><ClubField label="Chave de convite" placeholder="12 caracteres" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={12}/><ClubAction variant="primary" icon="enter-outline" label="Entrar no clube" busy={busy} onPress={joinPrivate}/></ClubCard></MotionView>}
     <ClubSegment label="Lista de clubes" value={mine?'mine':'explore'} options={[{value:'mine',label:'Meus clubes',icon:'people-outline'},{value:'explore',label:'Explorar',icon:'compass-outline'}]} onChange={value=>{setMine(value==='mine');setError(null);}}/>
     <ClubError message={error??page.error}/>
    </View>}
@@ -64,7 +69,7 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
    </View>}
    renderItem={({item})=><MotionView fadeOnly duration={motion.entry}><View style={styles.card}>
     <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>
-     <ClubAvatar url={item.avatarUrl??item.coverUrl} size={64}/>
+     <ClubAvatar url={item.coverUrl??item.avatarUrl} size={64}/>
      <View style={{flex:1,minWidth:0,gap:3}}><Text style={styles.title}>{item.name}</Text><ClubText>{item.genre} · {item.memberCount} {item.memberCount===1?'membro':'membros'}</ClubText></View>
     </View>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
@@ -72,10 +77,7 @@ export function ClubsScreen({embedded=false}:{embedded?:boolean}){
      <ClubMeta icon="calendar-outline" label={item.readingPeriod==='WEEKLY'?'Semanal':'Mensal'}/>
     </View>
     {!!item.description&&<Text numberOfLines={3} style={styles.text}>{item.description}</Text>}
-    {mine?<ClubAction variant="secondary" icon="arrow-forward" label="Abrir clube" onPress={()=>open(item.id)}/>:<View style={{flexDirection:compact?'column':'row',gap:8}}>
-     <View style={{flex:1}}><ClubAction variant="primary" icon="person-add-outline" label="Participar" disabled={busy} onPress={()=>void action(async()=>{await api.post('/clubs/'+item.id+'/join');setMine(true);open(item.id);})}/></View>
-     <View style={{flex:1}}><ClubAction variant="ghost" icon="arrow-forward-outline" label="Já participo" onPress={()=>open(item.id)}/></View>
-    </View>}
+    {item.isMember||joined[memberKey(item.id)]?<ClubAction variant="secondary" icon="arrow-forward" label="Abrir clube" onPress={()=>open(item.id)}/>:<ClubAction variant="primary" icon="person-add-outline" label="Participar" disabled={busy} onPress={()=>void action(async()=>{await api.post('/clubs/'+item.id+'/join');setJoined(old=>({...old,[memberKey(item.id)]:true}));})}/>}
    </View></MotionView>}
    ListFooterComponent={page.cursor?<ClubAction icon="chevron-down" label="Carregar mais" disabled={page.loading} onPress={page.more}/>:null}/>
  </SafeAreaView>;

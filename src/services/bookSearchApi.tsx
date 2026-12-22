@@ -23,7 +23,14 @@ export interface BookSearchResult {
   publishDate?: string;
   suggestion?: boolean;
   editionCount?: number;
+  languages?: string[];
 }
+
+export function languagePriority(languages:unknown):number{
+  const values=(Array.isArray(languages)?languages:[languages]).map(v=>typeof v==='string'?v:typeof v?.key==='string'?v.key:'').map(v=>v.toLowerCase().replace(/^\/languages\//,'').replace(/_/g,'-'));
+  return values.some(v=>['pt-br','pob'].includes(v))?0:values.some(v=>['pt','por','pt-pt'].includes(v))?1:2;
+}
+export function prioritizePortuguese<T extends {languages?:string[]}>(items:T[]):T[]{return items.map((item,index)=>({item,index})).sort((a,b)=>languagePriority(a.item.languages)-languagePriority(b.item.languages)||a.index-b.index).map(x=>x.item);}
 
 type Suggestion = [string,string,string,string,number,string,string[]];
 const suggestions: Suggestion[] = [
@@ -108,17 +115,18 @@ function docsToBooks(data: any):BookSearchResult[]{
     results.push({id:key,title:doc.title,author:Array.isArray(doc.author_name)&&typeof doc.author_name[0]==='string'?doc.author_name[0]:'Autor desconhecido',
       coverUrl:cover?'https://covers.openlibrary.org/b/id/'+cover+'-M.jpg?default=false':null,
       totalPages:0,firstPublishYear:Number.isInteger(doc.first_publish_year)?doc.first_publish_year:null,isbn:null,key,
-      editionCount:Number.isSafeInteger(doc.edition_count)&&doc.edition_count>0?doc.edition_count:undefined});
+      editionCount:Number.isSafeInteger(doc.edition_count)&&doc.edition_count>0?doc.edition_count:undefined,
+      languages:Array.isArray(doc.language)?doc.language.filter((v:unknown)=>typeof v==='string'):[]});
   }
   return results;
 }
-const fields='key,title,author_name,cover_i,first_publish_year,edition_count';
+const fields='key,title,author_name,cover_i,first_publish_year,edition_count,language';
 export async function searchBooks(query:string,limit=10,signal?:AbortSignal):Promise<BookSearchResult[]>{
   const q=query.trim();if(!q)return [];
   const count=Math.max(1,Math.min(30,limit));
   return cached('search:'+q.toLowerCase()+':'+count,async()=>{
-    const response=await openLibrary.get('/search.json',{signal,params:{q,limit:count,fields}});
-    return docsToBooks(response.data);
+    const response=await openLibrary.get('/search.json',{signal,params:{q,limit:Math.min(60,count*2),fields,lang:'pt'}});
+    return prioritizePortuguese(docsToBooks(response.data)).slice(0,count);
   },signal);
 }
 
@@ -285,8 +293,9 @@ export async function searchBookEditions(work:BookSearchResult,signal?:AbortSign
       results.push({id:editionKey,key,editionKey,isbn,title:typeof item.title==='string'?item.title:resolved.title,
         author:resolved.author,totalPages:Number.isInteger(item.number_of_pages)&&item.number_of_pages>0?item.number_of_pages:0,
         firstPublishYear:null,publisher:Array.isArray(item.publishers)?item.publishers.filter((p:unknown)=>typeof p==='string').join(', '):undefined,
-        publishDate:typeof item.publish_date==='string'?item.publish_date:undefined,coverUrl});
+        publishDate:typeof item.publish_date==='string'?item.publish_date:undefined,coverUrl,
+        languages:Array.isArray(item.languages)?item.languages.map((v:any)=>typeof v==='string'?v:v?.key).filter((v:unknown)=>typeof v==='string'):[]});
     }
-    return results;
+    return prioritizePortuguese(results);
   },signal);
 }

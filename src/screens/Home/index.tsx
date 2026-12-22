@@ -19,6 +19,7 @@ import {readingProgress} from '@/src/services/progressPresentation';
 import {loadCurrentReading,loadReadingDates} from '@/src/services/readingDashboard';
 import {useFocusedReading} from '@/src/services/useFocusedReading';
 import {MotionView} from '@/src/theme/MotionView';
+import {ReadingOnboarding} from './ReadingOnboarding';
 
 export function HomeScreen(){
   const palette=usePalette(),styles=useThemedStyles(makeStyles),ui=useUI(),body=useBody(),router=useRouter(),{user}=useSession(),{confirmedRevision}=useSync();
@@ -35,6 +36,7 @@ export function HomeScreen(){
   return <SafeAreaView style={ui.screen} edges={['top','left','right']}><ScrollView contentContainerStyle={body} refreshControl={<RefreshControl refreshing={(current.loading&&current.data!==undefined)||(streak.loading&&streak.data!==undefined)} onRefresh={refresh} tintColor={palette.accent} colors={[palette.accent]}/> }>
     <Header title={'Olá, '+(user?.name?.split(/\s+/)[0]||'leitor')} subtitle="Sua leitura de hoje"/>
     <SyncStatus/>
+    <ReadingOnboarding key={user?.id} userId={user?.id}/>
     <MotionView>{book&&progress?<Card>
       <View style={styles.cardHeader}><Text accessibilityRole="header" style={[styles.section,{flexShrink:1}]}>Continuar lendo</Text><Pressable accessibilityRole="button" accessibilityLabel="Ver detalhes do livro" onPress={()=>router.push({pathname:'/book/[id]',params:{id:String(book.id)}})} style={styles.detailLink}><Text style={styles.link}>Detalhes →</Text></Pressable></View>
       <View style={[styles.hero,compact&&{flexDirection:'column'}]}><BookCover book={book} size="M" style={styles.cover}/><View style={{flex:compact?undefined:1,width:compact?'100%':undefined,minWidth:0,gap:8}}>
