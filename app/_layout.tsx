@@ -16,6 +16,7 @@ import {Manrope_700Bold} from '@expo-google-fonts/manrope/700Bold';
 import {useCallback,useState} from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import {LetheStartup,LETHE_SPLASH_BACKGROUND} from '@/components/LetheStartup';
+import {RecoveryBoundary} from '@/components/RecoveryBoundary';
 
 void SplashScreen.preventAutoHideAsync().catch(()=>{});
 
@@ -54,4 +55,4 @@ function AppContent(){
   {startupVisible&&<LetheStartup ready={contentReady} onFinished={finishStartup}/>}
  </MotionProvider></SafeAreaProvider></GestureHandlerRootView>;
 }
-export default function RootLayout(){return <AppThemeProvider><AppContent/></AppThemeProvider>;}
+export default function RootLayout(){return <RecoveryBoundary><AppThemeProvider><AppContent/></AppThemeProvider></RecoveryBoundary>;}
