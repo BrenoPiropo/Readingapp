@@ -118,3 +118,18 @@ test('registration enforces password policy including unicode UTF-8 byte length'
   assert.ok(!validNewPassword('NoDigitsHere'));
   assert.ok(!validNewPassword('Aa1!' + '🙂'.repeat(18)));
 });
+test('concurrent 401 responses share one refresh and retry only with renewed access',async()=>{
+ const {setRefreshHandler,replaceAccessToken}=require('../src/services/api.ts');
+ let calls=0,resolveRefresh;
+ const gate=new Promise(resolve=>resolveRefresh=resolve);
+ setAccessToken('expiring');
+ setRefreshHandler(async()=>{calls++;await gate;replaceAccessToken('renewed');return 'renewed';});
+ api.defaults.adapter=async config=>{
+  if(config.headers.get('Authorization')==='Bearer expiring')throw new axios.AxiosError('expired','ERR_BAD_REQUEST',config,null,{status:401,config});
+  assert.equal(config.headers.get('Authorization'),'Bearer renewed');return respond(config,{ok:true});
+ };
+ const first=api.get('/books'),second=api.get('/books');
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,1);resolveRefresh();
+ assert.equal((await first).data.ok,true);assert.equal((await second).data.ok,true);assert.equal(calls,1);
+ setAccessToken(null);
+});

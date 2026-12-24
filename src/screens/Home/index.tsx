@@ -1,79 +1,56 @@
-import React,{useState,useCallback,useRef} from 'react';
-import { View,Text,FlatList,TouchableOpacity,Image,ActivityIndicator,RefreshControl,StatusBar,AppState,useWindowDimensions } from 'react-native';
-import { useRouter,useFocusEffect } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import api from '../../services/api';
-import { LatestRequest } from '../../services/latestRequest';
-import { RequestError } from '../../../components/RequestError';
-import { ProgressRing } from '../../../components/ProgressRing';
-import { useSession } from '../../auth/SessionProvider';
-import { civilToday,ReadingMetrics } from '../../services/readingRules';
-import { calculateStreak } from '../../services/streakService';
-import { readingProgress } from '../../services/progressPresentation';
-import { StreakWidget } from '../../../components/StreakWidget';
-import { useCursorPage } from '../../services/useCursorPage';
-import { SyncStatus } from '../../offline/SyncStatus';
-import { useSync } from '../../offline/SyncProvider';
-import { styles,getCoverGradient,Colors } from './styles';
+import React,{useCallback,useState} from 'react';
+import {AppState,Pressable,RefreshControl,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {useFocusEffect,useRouter} from 'expo-router';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {BookCover} from '@/components/BookCover';
+import {ReadingGoals} from '@/components/ReadingGoals';
+import {StreakWidget} from '@/components/StreakWidget';
+import {Button,Card,Header,Notice,ProgressBar,Skeleton,useBody,useUI} from '@/components/ui';
+import {usePalette,useThemedStyles} from '@/src/theme/AppThemeProvider';
+import type {Palette} from '@/src/theme/tokens';
+import {fonts} from '@/src/theme/tokens';
+import {layoutMetrics} from '@/src/theme/responsive';
+import {useSession} from '@/src/auth/SessionProvider';
+import {useSync} from '@/src/offline/SyncProvider';
+import {SyncStatus} from '@/src/offline/SyncStatus';
+import {civilToday} from '@/src/services/readingRules';
+import {calculateStreak} from '@/src/services/streakService';
+import {readingProgress} from '@/src/services/progressPresentation';
+import {loadCurrentReading,loadReadingDates} from '@/src/services/readingDashboard';
+import {useFocusedReading} from '@/src/services/useFocusedReading';
+import {MotionView} from '@/src/theme/MotionView';
+import {ReadingOnboarding} from './ReadingOnboarding';
 
-interface Book {id:number;title:string;author:string;totalPages:number;currentPage:number;readingMetrics:ReadingMetrics;status:string;coverUrl:string|null;sessions?:{readAt:string}[]}
-function Cover({book}:{book:Book}){
-  const [failed,setFailed]=useState(false);
-  return book.coverUrl&&!failed?<Image source={{uri:book.coverUrl}} style={styles.cover} onError={()=>setFailed(true)} accessibilityIgnoresInvertColors accessible={false}/>
-    :<View style={[styles.cover,{backgroundColor:getCoverGradient(book.title)[0],alignItems:'center',justifyContent:'center'}]}><Ionicons name="book-outline" size={28} color={Colors.textSecondary}/></View>;
-}
-function statusLabel(status:string){return status==='finished'||status==='finalizado'?'Finalizado':status==='reading'||status==='lendo'?'Lendo':status==='paused'?'Pausado':'Na fila';}
 export function HomeScreen(){
-  const router=useRouter(),{user,signOut}=useSession(),{width,fontScale}=useWindowDimensions();
-  const page=useCursorPage<Book>('/books/page'),books=page.items,{items:pending}=useSync();
-  const [today,setToday]=useState(civilToday),[overview,setOverview]=useState<{stats:{books:number;reading:number;pagesRead:number;uniquePagesRead:number};dates:string[]}|null>(null),[overviewError,setOverviewError]=useState<string|null>(null);
-  const gate=useRef(new LatestRequest<{stats:{books:number;reading:number;pagesRead:number;uniquePagesRead:number};dates:string[]}>()).current;
-  const refreshOverview=useCallback(()=>gate.run(async signal=>{
-    const [stats,streak]=await Promise.all([api.get<{books:number;reading:number;pagesRead:number;uniquePagesRead:number}>('/books/stats',{signal}),api.get<{readDates:string[]}>('/sessions/streak',{signal})]);
-    return {stats:stats.data,dates:streak.data.readDates};
-  },state=>{if(state.status==='success'){setOverview(state.data);setOverviewError(null);}else if(state.status==='error')setOverviewError(state.message);}),[gate]);
+  const palette=usePalette(),styles=useThemedStyles(makeStyles),ui=useUI(),body=useBody(),router=useRouter(),{user}=useSession(),{confirmedRevision}=useSync();
+  const {width,fontScale}=useWindowDimensions(),compact=layoutMetrics(width,fontScale).compact;
+  const current=useFocusedReading(loadCurrentReading,confirmedRevision),streak=useFocusedReading(loadReadingDates,confirmedRevision);
+  const [today,setToday]=useState(civilToday),[goalsRefresh,setGoalsRefresh]=useState(0);
   useFocusEffect(useCallback(()=>{
-    setToday(civilToday());refreshOverview();
-    const timer=setInterval(()=>setToday(civilToday()),60000);
-    const sub=AppState.addEventListener('change',state=>{if(state==='active'){setToday(civilToday());refreshOverview();}});
-    return()=>{gate.cancel();clearInterval(timer);sub.remove();};
-  },[gate,refreshOverview]));
-  // After the queue drains, refresh server-confirmed metrics and shelf page.
-  const prior=useRef(pending.length);
-  React.useEffect(()=>{if(prior.current>pending.length){page.refresh();refreshOverview();}prior.current=pending.length;},[pending.length]);
-  const streak=calculateStreak(overview?.dates??[],today),stats=overview?.stats,compact=width<360||fontScale>=1.3;
-  const fetchBooks=()=>{page.refresh();refreshOverview();};
-  return <SafeAreaView edges={['top','left','right']} style={styles.container}>
-    <StatusBar barStyle="light-content"/>
-    {page.loading&&!books.length?<View style={styles.loadingScreen}><ActivityIndicator accessibilityLabel="Carregando estante" size="large" color={Colors.accent}/></View>
-    :page.error&&!books.length?<View style={styles.loadingScreen}><RequestError message={page.error} retry={fetchBooks} back={()=>void signOut()} backLabel="Sair da conta"/></View>
-    :<FlatList data={books} keyExtractor={b=>String(b.id)} showsVerticalScrollIndicator={false}
-      contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={page.loading&&books.length>0} onRefresh={fetchBooks} tintColor={Colors.accent} colors={[Colors.accent]}/>}
-      ListHeaderComponent={<View>
-        <View style={styles.heading}><View style={{flex:1,minWidth:0}}><Text style={styles.greeting}>Olá, {user?.name||'leitor'}</Text><Text accessibilityRole="header" style={styles.title}>Sua estante</Text></View>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Adicionar livro" onPress={()=>router.push('/create-book')} style={styles.add}><Ionicons name="add" size={24} color={Colors.background}/><Text style={styles.addText}>Livro</Text></TouchableOpacity>
-        </View>
-        <SyncStatus/>{page.error&&books.length>0&&<Text style={{color:Colors.textSecondary}}>Dados anteriores. {page.error}</Text>}
-        {overviewError?<RequestError message={overviewError} retry={refreshOverview}/>:overview?<StreakWidget streakData={streak} today={today}/>:<ActivityIndicator color={Colors.accent}/> }
-        {stats&&<View style={styles.stats}>
-          {[{label:'Livros',value:stats.books},{label:'Lendo',value:stats.reading},{label:'Páginas lidas',value:stats.pagesRead},{label:'Páginas únicas',value:stats.uniquePagesRead}].map(stat=><View key={stat.label} style={[styles.statCard,compact&&{flexBasis:'100%'}]}><Text style={styles.statValue}>{stat.value}</Text><Text style={styles.statLabel}>{stat.label}</Text></View>)}
-        </View>}
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Seus livros</Text>
-      </View>}
-      renderItem={({item})=>{
-        const m=readingProgress(item.totalPages,item.currentPage,item.readingMetrics),status=statusLabel(item.status);
-        return <TouchableOpacity activeOpacity={0.85} style={styles.card} accessibilityRole="button"
-          accessibilityLabel={item.title+', '+item.author+', '+status+', '+m.displayPercent+' por cento da posição de leitura'} accessibilityHint="Abre detalhes do livro"
-          onPress={()=>router.push({pathname:'/book/[id]',params:{id:String(item.id)}})}>
-          <Cover key={item.coverUrl??item.id} book={item}/>
-          <View style={styles.bookInfo}><Text style={styles.bookTitle}>{item.title}</Text><Text style={styles.bookAuthor}>{item.author}</Text>
-            <Text style={[styles.status,item.status==='finished'&&{color:Colors.success}]}>{status}</Text><Text style={styles.progressText}>{m.position} de {m.total} páginas</Text></View>
-          <ProgressRing percentage={m.percentage} size={52}/>
-        </TouchableOpacity>;
-      }}
-      ListFooterComponent={page.cursor?<View>{page.error&&<Text style={{color:Colors.textSecondary}}>{page.error}</Text>}<TouchableOpacity accessibilityRole="button" disabled={page.loading} onPress={page.more} style={[styles.add,{alignSelf:'center'}]}><Text style={styles.addText}>{page.loading?'Carregando...':'Carregar mais livros'}</Text></TouchableOpacity></View>:null}
-      ListEmptyComponent={<View style={styles.empty}><Ionicons name="book-outline" size={42} color={Colors.textSecondary}/><Text style={styles.emptyTitle}>Sua estante está vazia</Text><Text style={styles.emptySubtitle}>Adicione seu primeiro livro pelo catálogo ou cadastro manual.</Text></View>}
-    />}
-  </SafeAreaView>;
+    setToday(civilToday());const timer=setInterval(()=>setToday(civilToday()),60000);
+    const sub=AppState.addEventListener('change',s=>{if(s==='active')setToday(civilToday());});
+    return()=>{clearInterval(timer);sub.remove();};
+  },[]));
+  const book=current.data,progress=book?readingProgress(book.totalPages,book.currentPage,book.readingMetrics):null;
+  const refresh=()=>{current.refresh();streak.refresh();setGoalsRefresh(v=>v+1);};
+  return <SafeAreaView style={ui.screen} edges={['top','left','right']}><ScrollView contentContainerStyle={body} refreshControl={<RefreshControl refreshing={(current.loading&&current.data!==undefined)||(streak.loading&&streak.data!==undefined)} onRefresh={refresh} tintColor={palette.accent} colors={[palette.accent]}/> }>
+    <Header title={'Olá, '+(user?.name?.split(/\s+/)[0]||'leitor')} subtitle="Sua leitura de hoje"/>
+    <SyncStatus/>
+    <ReadingOnboarding key={user?.id} userId={user?.id}/>
+    <MotionView>{book&&progress?<Card>
+      <View style={styles.cardHeader}><Text accessibilityRole="header" style={[styles.section,{flexShrink:1}]}>Continuar lendo</Text><Pressable accessibilityRole="button" accessibilityLabel="Ver detalhes do livro" onPress={()=>router.push({pathname:'/book/[id]',params:{id:String(book.id)}})} style={styles.detailLink}><Text style={styles.link}>Detalhes →</Text></Pressable></View>
+      <View style={[styles.hero,compact&&{flexDirection:'column'}]}><BookCover book={book} size="M" style={styles.cover}/><View style={{flex:compact?undefined:1,width:compact?'100%':undefined,minWidth:0,gap:8}}>
+        <Text style={styles.bookTitle}>{book.title}</Text><Text style={ui.muted}>{book.author}</Text><Text style={styles.meta}>{progress.position} de {progress.total} páginas · {progress.displayPercent}%</Text><ProgressBar value={progress.percentage}/>
+      </View></View>
+      {!!current.error&&<Notice error text={'Dados anteriores. '+current.error}/>}
+      <Button label="Registrar leitura" icon="bookmark-outline" onPress={()=>router.push({pathname:'/create-session',params:{bookId:String(book.id),totalPages:String(book.totalPages),currentPage:String(progress.position),title:book.title}})}/>
+    </Card>:current.loading?<Skeleton label="Carregando leitura atual" rows={1}/>:<Card>
+      <Text accessibilityRole="header" style={styles.section}>Sua próxima leitura</Text>
+      {current.error?<><Notice error text={current.error}/><Button label="Tentar novamente" variant="secondary" onPress={current.refresh}/></>:<Text style={ui.muted}>Escolha um livro da sua estante para começar a registrar a leitura.</Text>}
+      <Button label="Ver estante" icon="library-outline" onPress={()=>router.navigate('/shelf')}/>
+    </Card>}</MotionView>
+    <MotionView delay={40}><ReadingGoals key={user?.id} mode="daily" revision={confirmedRevision} refreshVersion={goalsRefresh} onViewAll={()=>router.push('/reading-goals')}/></MotionView>
+    <MotionView delay={80}>{streak.data!==undefined?<><StreakWidget streakData={calculateStreak(streak.data,today)} today={today}/>{!!streak.error&&<Notice error text={'Sequência anterior. '+streak.error}/>}</>:streak.loading?<Skeleton label="Carregando sequência" rows={1}/>:<Card><Text accessibilityRole="header" style={styles.section}>Sequência de leitura</Text><Notice error text={streak.error??'Não foi possível consultar sua sequência.'}/><Button label="Tentar novamente" variant="secondary" onPress={streak.refresh}/></Card>}</MotionView>
+  </ScrollView></SafeAreaView>;
 }
+const makeStyles=(p:Palette)=>StyleSheet.create({cardHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:4},detailLink:{minHeight:48,justifyContent:'center',paddingHorizontal:4},link:{color:p.accent,fontWeight:'700',fontSize:13},hero:{flexDirection:'row',gap:14,alignItems:'center'},cover:{width:88,height:128,borderRadius:6},section:{color:p.text,fontSize:20,fontFamily:fonts.heading},bookTitle:{color:p.text,fontSize:20,fontFamily:fonts.heading},meta:{color:p.secondary,fontSize:13}});

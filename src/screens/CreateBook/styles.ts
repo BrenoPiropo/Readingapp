@@ -1,20 +1,15 @@
+import {useThemedStyles,usePalette} from '@/src/theme/AppThemeProvider';
+import type {Palette} from '@/src/theme/tokens';
+import {fonts} from '@/src/theme/tokens';
 import { StyleSheet } from 'react-native';
 
-const Colors = {
-  background: '#0B0F1A',
-  cardBackground: '#161B2B',
-  cardBackgroundLight: '#1a2035',
-  accent: '#38BDF8',
-  accentDark: '#0EA5E9',
-  textPrimary: '#F8FAFC',
-  textSecondary: '#CBD5E1',
-  textMuted: '#94A3B8',
-  border: '#1E293B',
-  borderLight: 'rgba(30, 41, 59, 0.6)',
-  trackBg: '#0F172A',
-};
-
-export { Colors };
+const colorsFor=(palette:Palette)=>({
+  background:palette.background, cardBackground:palette.surface, cardBackgroundLight:palette.surfaceRaised,
+  accent:palette.accent, accentDark:palette.accent, accentText:palette.accentText,
+  textPrimary:palette.text, textSecondary:palette.secondary, textMuted:palette.muted,
+  border:palette.border,borderLight:palette.border,trackBg:palette.track,
+});
+export function useColors(){return colorsFor(usePalette());}
 
 export const CoverGradients = [
   ['#1e3a5f', '#0d2137'],
@@ -36,7 +31,7 @@ export const getCoverGradient = (title: string): string[] => {
   return CoverGradients[index];
 };
 
-export const styles = StyleSheet.create({
+const makeStyles=(palette:Palette)=>{const Colors=colorsFor(palette);return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -54,8 +49,8 @@ export const styles = StyleSheet.create({
   backButton: {
     minWidth: 48,
     minHeight: 48,
-    borderRadius: 14,
-    backgroundColor: 'rgba(22, 27, 43, 0.8)',
+    borderRadius: 16,
+    backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: Colors.borderLight,
     justifyContent: 'center',
@@ -69,7 +64,7 @@ export const styles = StyleSheet.create({
   headerTitle: {
     flex:1, marginLeft:12,
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: fonts.strong,
     color: Colors.textPrimary,
     letterSpacing: 0.5,
   },
@@ -88,11 +83,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 12,
     borderWidth: 1,
     borderColor: Colors.borderLight,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+
   },
   searchIcon: {
     fontSize: 18,
@@ -148,11 +139,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderLight,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
+
   },
   searchCardInfo: {
     flex: 1,
@@ -160,7 +147,7 @@ export const styles = StyleSheet.create({
   },
   searchCardTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.strong,
     color: Colors.textPrimary,
     lineHeight: 20,
     marginBottom: 2,
@@ -178,24 +165,21 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
+  catalogGrid:{ width:'100%', alignSelf:'stretch', flexDirection:'row', flexWrap:'wrap', alignItems:'stretch', justifyContent:'flex-start', marginTop:12 },
+  catalogCard:{ backgroundColor:Colors.cardBackground, borderColor:Colors.borderLight, borderWidth:1, borderRadius:16, padding:12, alignItems:'center', minHeight:48 },
+  catalogSingle:{marginBottom:0},
+  catalogInfo:{ alignSelf:'stretch', minWidth:0, marginTop:10, gap:3, flex:1 },
+
   // === COVER ===
   coverImage: {
     borderRadius: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+
   },
   coverFallback: {
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+
     position: 'relative',
     overflow: 'hidden',
   },
@@ -226,11 +210,7 @@ export const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: Colors.borderLight,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 6,
+
   },
   previewInfo: {
     flex: 1,
@@ -262,14 +242,10 @@ export const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 20,
     alignItems: 'center',
-    shadowColor: Colors.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 5,
+
   },
   confirmButtonText: {
-    color: Colors.background,
+    color: Colors.accentText,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -278,42 +254,6 @@ export const styles = StyleSheet.create({
   suggestedSection: {
     paddingHorizontal: 20,
   },
-  suggestedGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  suggestedCard: {
-    width: '30%',
-    backgroundColor: Colors.cardBackground,
-    borderRadius: 14,
-    padding: 10,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  suggestedTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 14,
-    minHeight: 28,
-  },
-  suggestedAuthor: {
-    fontSize: 10,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-
   // === EMPTY SEARCH ===
   emptySearch: {
     alignItems: 'center',
@@ -335,4 +275,5 @@ export const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 4,
   },
-});
+});};
+export function useStyles(){return useThemedStyles(makeStyles);}

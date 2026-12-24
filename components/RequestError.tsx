@@ -1,24 +1,17 @@
+import {useThemedStyles,usePalette} from '@/src/theme/AppThemeProvider';
+import type {Palette} from '@/src/theme/tokens';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import {View,Text,StyleSheet} from 'react-native';
+import {Ionicons} from '@expo/vector-icons';
+import {Button,Notice} from './ui';
 
-export function RequestError({ message, retry, back, backLabel = 'Voltar' }: {
-  message: string; retry: () => void; back?: () => void; backLabel?: string;
-}) {
-  return <View style={styles.box} accessibilityRole="alert">
-    <Text style={styles.title}>Não foi possível carregar</Text>
-    <Text style={styles.message}>{message}</Text>
-    <TouchableOpacity accessibilityRole="button" onPress={retry} style={styles.button}>
-      <Text style={styles.buttonText}>Tentar novamente</Text>
-    </TouchableOpacity>
-    {back && <TouchableOpacity accessibilityRole="button" onPress={back} style={styles.button}>
-      <Text style={styles.buttonText}>{backLabel}</Text>
-    </TouchableOpacity>}
-  </View>;
+export function RequestError({message,retry,back,backLabel='Voltar'}:{message:string;retry:()=>void;back?:()=>void;backLabel?:string}){
+  const palette=usePalette();
+  const styles=useStyles();
+
+ return <View style={styles.box}><Ionicons accessible={false} name="cloud-offline-outline" size={36} color={palette.warning}/>
+ <Text accessibilityRole="header" style={styles.title}>Não foi possível carregar</Text>
+ <Notice error text={message}/><View style={{width:'100%',gap:8}}><Button label="Tentar novamente" icon="refresh-outline" variant="secondary" onPress={retry}/>{back&&<Button label={backLabel} variant="ghost" onPress={back}/>}</View></View>;
 }
-const styles = StyleSheet.create({
-  box: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  title: { color: '#F8FAFC', fontWeight: '700', fontSize: 18, textAlign: 'center' },
-  message: { color: '#CBD5E1', textAlign: 'center', fontSize: 14 },
-  button: { backgroundColor: '#162C3E', borderRadius: 12, paddingHorizontal: 20, paddingVertical: 12, minHeight:48, justifyContent:"center" },
-  buttonText: { color: '#7DD3FC', fontWeight: '600' },
-});
+const makeStyles=(palette:Palette)=>StyleSheet.create({box:{alignItems:'center',justifyContent:'center',padding:16,gap:12,backgroundColor:palette.surface,borderRadius:16},title:{color:palette.text,fontWeight:'700',fontSize:18,textAlign:'center'}});
+function useStyles(){return useThemedStyles(makeStyles);}

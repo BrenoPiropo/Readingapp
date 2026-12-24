@@ -14,13 +14,13 @@ export class SessionSubmission {
   private busy = false;
 
   async submit(bookId: number, startPage: number, endPage: number,
-    send: (payload: SessionPayload, key: string) => Promise<unknown>): Promise<boolean> {
+    send: (payload: SessionPayload, key: string) => Promise<unknown>, details?:{readAt:string;durationMinutes:number}): Promise<boolean> {
     if (this.busy) return false;
-    const input = JSON.stringify([bookId, startPage, endPage]);
+    const input = JSON.stringify([bookId, startPage, endPage,details]);
     if (!this.pending || this.pending.input !== input) {
       this.pending = {
         input,
-        payload: { bookId, startPage, endPage, durationMinutes: 0, readAt: civilToday() },
+        payload: { bookId, startPage, endPage, durationMinutes: details?.durationMinutes??0, readAt: details?.readAt??civilToday() },
         key: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2),
       };
     }

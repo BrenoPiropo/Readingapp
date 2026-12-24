@@ -40,7 +40,7 @@ test('search work does not infer ISBN or pages from median; edition uses own met
 });
 test('edition request propagates service failures; invalid work key does not call provider',async()=>{
   response=async()=>{throw Error('offline');};
-  const work={key:'/works/OL456W',title:'Work',author:'Author'};
+  const work={key:'/works/OL457W',title:'Work',author:'Author'};
   await assert.rejects(searchBookEditions(work),/offline/);
   assert.deepEqual(await searchBookEditions({...work,key:'https://bad.example'}),[]);
 });

@@ -6,6 +6,8 @@ export const commandKey=()=>Date.now().toString(36)+'-'+Math.random().toString(3
 export function mergeCommands(items:Command[],next:Command){const existing=items.find(i=>i.key===next.key);if(existing){if(existing.kind!==next.kind||JSON.stringify(existing.payload)!==JSON.stringify(next.payload))throw new Error('Chave local em conflito.');return items;}return [...items,next];}
 export function retryableStatus(status?:number){return !status||status===401||status===408||status===429||status>=500;}
 export class OfflineQueue{
+ private retryAt=0;private failures=0;
+ private worker:Promise<Command[]>|null=null;
  private chain:Promise<unknown>=Promise.resolve();
  constructor(private readonly storage:QueueStorage,private readonly scope:string){}
  private run<T>(op:()=>Promise<T>):Promise<T>{const next=this.chain.then(op,op);this.chain=next.catch(()=>{});return next;}
@@ -19,21 +21,25 @@ export class OfflineQueue{
  clear(){return this.run(()=>this.write([]));}
  enqueue(command:Command){return this.run(async()=>{const items=mergeCommands(await this.read(),command);await this.write(items);return items;});}
  discard(key:string){return this.run(async()=>{const items=(await this.read()).filter(i=>i.key!==key);await this.write(items);return items;});}
- retry(key:string){return this.run(async()=>{const items=(await this.read()).map(i=>i.key===key?{...i,blocked:undefined}:i);await this.write(items);return items;});}
- flush(active:()=>boolean,send:(command:Command)=>Promise<unknown>){
-  return this.run(async()=>{
-   let items=await this.read();
-   for(const item of [...items]){
+ retry(key:string){this.retryAt=0;return this.run(async()=>{const items=(await this.read()).map(i=>i.key===key?{...i,blocked:undefined}:i);await this.write(items);return items;});}
+ flush(active:()=>boolean,send:(command:Command)=>Promise<unknown>,confirmed?:(command:Command)=>void){
+  if(this.worker)return this.worker;
+  const work=async()=>{
+   if(Date.now()<this.retryAt)return this.list();
+   const snapshot=await this.list();
+   for(const item of snapshot){
     if(!active())break;if(item.blocked)continue;
+    if(!(await this.list()).some(c=>c.key===item.key&&!c.blocked))continue;
+    if(!active())break;
     try{await send(item);}catch(e){
      const status=(e as {response?:{status?:number}})?.response?.status;
-     if(retryableStatus(status))break;
-     items=items.map(i=>i.key===item.key?{...i,blocked:status}:i);await this.write(items);continue;
+     if(retryableStatus(status)){this.failures++;this.retryAt=Date.now()+Math.min(300000,1000*2**Math.min(8,this.failures));break;}
+     await this.run(async()=>{const items=(await this.read()).map(i=>i.key===item.key?{...i,blocked:status}:i);await this.write(items);});continue;
     }
-    // If local acknowledgement cannot be persisted, the same key is retried safely.
-    items=items.filter(i=>i.key!==item.key);await this.write(items);
+    this.failures=0;this.retryAt=0;await this.discard(item.key);if(active())confirmed?.(item);
    }
-   return items;
-  });
+   return this.list();
+  };
+  this.worker=work().finally(()=>{this.worker=null;});return this.worker;
  }
 }

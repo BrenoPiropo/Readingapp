@@ -31,6 +31,16 @@ export function canonicalEdition(input: string): string | null {
   if (!/^OL\d{1,20}M$/.test(value)) throw new Error('Chave de edição inválida. Use OL...M.');
   return value;
 }
+// Hidden catalog metadata is optional. Keep valid identifiers, but an invalid
+// legacy/provider value must not prevent the reader from saving a basic book.
+export function normalizeCatalogDraft(draft:BookDraft):BookDraft {
+  let isbn='',editionKey='';
+  try { isbn=canonicalIsbn(draft.isbn)??''; } catch { /* Ignore invalid optional value. */ }
+  try { editionKey=canonicalEdition(draft.editionKey)??''; } catch { /* Ignore invalid optional value. */ }
+  const url=draft.coverUrl.trim();
+  const coverUrl=/^https?:\/\/[^\s]+$/i.test(url)&&url.length<=255?url:'';
+  return {...draft,isbn,editionKey,coverUrl};
+}
 export function validateBookDraft(draft: BookDraft, minimumPages = 1): BookPayload {
   const normalize = (s:string)=>s.normalize('NFKC').trim().replace(/\s+/gu,' ');
   const title=normalize(draft.title),author=normalize(draft.author);

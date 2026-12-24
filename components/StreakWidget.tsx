@@ -1,30 +1,27 @@
 import React from 'react';
-import { View,Text,StyleSheet,useWindowDimensions } from 'react-native';
-import { getWeekStreakStatus,StreakData,streakMilestone } from '../src/services/streakService';
-import { palette } from '../src/theme/tokens';
+import {Text,View,StyleSheet,useWindowDimensions} from 'react-native';
+import {Ionicons} from '@expo/vector-icons';
+import {usePalette,useThemedStyles} from '@/src/theme/AppThemeProvider';
+import type {Palette} from '@/src/theme/tokens';
+import {fonts} from '@/src/theme/tokens';
+import {getWeekStreakStatus,StreakData} from '../src/services/streakService';
+import {SelectionMarker} from '@/src/theme/MotionView';
 
 export function StreakWidget({streakData,today}:{streakData:StreakData;today:string}){
-  const {width,fontScale}=useWindowDimensions();
-  const compact=width<360||fontScale>1.3;
-  const days=getWeekStreakStatus(streakData,today);
-  return <View style={styles.card}>
-    <View style={styles.heading}>
-      <Text style={styles.title} accessibilityRole="header">Sequência de leitura</Text>
-      <Text style={styles.count}>{streakData.currentStreak} {streakData.currentStreak===1?'dia':'dias'}</Text>
-    </View>
-    <View style={[styles.days,compact&&{flexWrap:'wrap'}]}>
-      {days.map(day=><View key={day.date} accessible accessibilityLabel={day.label+' '+day.date.split('-').reverse().join('/')+(day.isToday?', hoje':'')+(day.read?', leitura registrada':', sem leitura')}
-        style={[styles.day,compact&&{flexBasis:'22%',flexGrow:1},day.read&&styles.read,day.isToday&&styles.today]}>
-        <Text style={styles.dayText}>{day.label}</Text><Text style={[styles.mark,day.read&&{color:palette.success}]}>{day.read?'✓':'–'}</Text>
-      </View>)}
-    </View>
-    <Text style={styles.caption}>{streakMilestone(streakData)}</Text>
-  </View>;
+ const p=usePalette(),styles=useThemedStyles(makeStyles),{fontScale,width}=useWindowDimensions();
+ const days=getWeekStreakStatus(streakData,today),large=fontScale>=1.3||width<320;
+ const formatDate=(date:string)=>new Date(date+'T00:00:00Z').toLocaleDateString('pt-BR',{day:'numeric',month:'short',timeZone:'UTC'});
+ const period=formatDate(days[0].date)+' – '+formatDate(days[days.length-1].date);
+ return <View style={styles.card}>
+  <View style={styles.heading}><Text accessibilityRole="header" style={styles.title}>Sequência de leitura</Text><Text style={styles.count}>{streakData.currentStreak} {streakData.currentStreak===1?'dia':'dias'}</Text></View>
+  <Text style={styles.caption}>{period}</Text>
+  <View style={[styles.days,large&&{flexWrap:'wrap'}]}>{days.map(day=><View key={day.date} accessible accessibilityLabel={day.label+' '+day.date.split('-').reverse().join('/')+(day.isToday?', hoje':'')+(day.read?', leitura registrada':', sem leitura')}
+    style={[styles.day,large&&{flexBasis:'22%',flexGrow:1}]}>
+   <Text style={styles.weekday}>{day.label}</Text>
+   <View style={[styles.tile,day.read&&styles.read,day.isToday&&styles.today]}><Text style={[styles.number,day.isToday&&{color:p.accent}]}>{Number(day.date.slice(-2))}</Text>
+    <SelectionMarker active={day.read}><Ionicons accessible={false} name={day.read?'checkmark':'remove-outline'} size={19} color={day.read?p.success:p.muted}/></SelectionMarker>
+   </View>{day.isToday&&<Text style={styles.todayLabel}>Hoje</Text>}
+  </View>)}</View>
+ </View>;
 }
-const styles=StyleSheet.create({
-  card:{backgroundColor:palette.surface,borderRadius:18,padding:16,marginBottom:16,borderWidth:1,borderColor:palette.border,gap:14},
-  heading:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:8},
-  title:{fontSize:15,fontWeight:'700',color:palette.text,flexShrink:1},count:{fontSize:19,fontWeight:'800',color:palette.warning},
-  days:{flexDirection:'row',gap:5},day:{flex:1,minWidth:32,paddingVertical:8,alignItems:'center',borderRadius:10,backgroundColor:palette.background,borderWidth:1,borderColor:'transparent'},
-  read:{backgroundColor:'#143326'},today:{borderColor:palette.accent},dayText:{color:palette.secondary,fontSize:11,fontWeight:'600'},mark:{fontSize:16,color:palette.muted},caption:{fontSize:14,color:palette.secondary,lineHeight:21}
-});
+const makeStyles=(p:Palette)=>StyleSheet.create({card:{backgroundColor:p.surface,borderRadius:16,borderColor:p.border,borderWidth:1,padding:16,gap:8},heading:{flexDirection:'row',gap:8,alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'},title:{color:p.text,fontSize:20,fontFamily:fonts.heading,flexShrink:1},count:{color:p.accent,fontSize:16,fontWeight:'700'},days:{flexDirection:'row',gap:4,marginTop:4},day:{flex:1,minWidth:0,gap:6,alignItems:'center'},tile:{width:'100%',minHeight:57,paddingVertical:5,borderRadius:12,borderWidth:1,borderColor:p.border,alignItems:'center',justifyContent:'center',gap:2},today:{borderColor:p.accent,borderWidth:1.5},weekday:{color:p.secondary,fontSize:12,fontWeight:'600'},number:{color:p.text,fontSize:16,fontFamily:fonts.strong},read:{backgroundColor:p.accentSoft},todayLabel:{color:p.accent,fontWeight:'600',fontSize:11},caption:{color:p.secondary,fontSize:13,lineHeight:18}});

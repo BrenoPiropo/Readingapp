@@ -1,10 +1,11 @@
 import { PropsWithChildren, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { usePalette } from '@/src/theme/AppThemeProvider';
 import { IconSymbol } from './icon-symbol';
 
 export function Collapsible({ children, title }: PropsWithChildren & { title: string }) {
   const [isOpen, setIsOpen] = useState(false);
-  const color = useColorScheme() === 'dark' ? '#ECEDEE' : '#11181C';
+  const color=usePalette().text;
   return (
     <View>
       <TouchableOpacity style={styles.heading} onPress={() => setIsOpen(value => !value)}

@@ -2,7 +2,7 @@ import axios from 'axios';
 import { apiBaseUrl, publicApi } from '../services/api';
 
 export type AuthUser = { id: number; name: string; email: string };
-export type AuthSession = { user: AuthUser; access_token: string };
+export type AuthSession = { user: AuthUser; access_token: string; refresh_token?:string };
 
 export function passwordByteLength(password: string) {
   return [...password].reduce((length, character) => {
@@ -24,7 +24,7 @@ export function parseUser(value: unknown): AuthUser {
 export function parseSession(value: unknown): AuthSession {
   const session = value as Partial<AuthSession> | null;
   if (!session || typeof session.access_token !== 'string' || !session.access_token.trim()) throw new Error('Token ausente na resposta.');
-  return { user: parseUser(session.user), access_token: session.access_token };
+  return { user: parseUser(session.user), access_token: session.access_token, ...(typeof session.refresh_token==="string"?{refresh_token:session.refresh_token}:{}) };
 }
 export async function authenticate(email: string, password: string, name?: string) {
   const result = await publicApi.post(name === undefined ? '/auth/login' : '/auth/register',
@@ -49,3 +49,6 @@ export function authError(error: unknown): string {
   return 'Não foi possível concluir a operação. Tente novamente.';
 }
 export function accountScope(user: AuthUser): string { return encodeURIComponent(apiBaseUrl) + ':' + user.id; }
+
+export async function renewSession(token:string){return parseSession((await publicApi.post('/auth/refresh',{token})).data);}
+export async function revokeRefresh(token:string){try{await publicApi.post('/auth/revoke',{token},{timeout:4000});}catch{/* expires server-side */}}

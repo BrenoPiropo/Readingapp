@@ -1,15 +1,33 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_API_URL": "https://p01--lethe-beta-api--c495msvtfhqq.code.run",
+        "EXPO_PUBLIC_SOCIAL_ENABLED": "true",
+        "EXPO_PUBLIC_CLUBS_MODERATION_READY": "true",
+        "EXPO_PUBLIC_COMMUNITY_ENABLED": "false"
+      }
     },
     "production": {
       "autoIncrement": true,
       "environment": "production",
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_SOCIAL_ENABLED": "false"
+      }
     }
   }
 }
