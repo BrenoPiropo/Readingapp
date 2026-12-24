@@ -1,3 +1,4 @@
+import {recordMetric} from '@/src/services/mobileMetrics';
 import React from 'react';
 import { Pressable, Text, View, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -24,6 +25,7 @@ export class RecoveryBoundary extends React.Component<{children:React.ReactNode}
   state={failed:false,attempt:0};
   static getDerivedStateFromError(){return {failed:true};}
   componentDidCatch(){
+    void recordMetric('render_failure');
     // Do not send raw exceptions or identifiers to logs or external services.
     void AsyncStorage.getItem(RECOVERY_EVENT_KEY).then(raw=>AsyncStorage.setItem(RECOVERY_EVENT_KEY,JSON.stringify(nextRecoveryEvent(raw)))).catch(()=>{});
   }

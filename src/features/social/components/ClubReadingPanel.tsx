@@ -8,6 +8,9 @@ import { ClubDetail, wholeNumber } from "../clubContracts";
 import { ClubAction, ClubCard, ClubField, ClubText, ClubError } from "./ClubUI";
 import api from "@/src/services/api";
 import { commandKey } from "@/src/offline/queue";
+import { ClubBookSearch } from './ClubBookSearch';
+import { clubBookPayload, clubDraftFromCatalog, emptyClubBookDraft } from '../clubBookDraft';
+import type { BookSearchResult } from '@/src/services/bookSearchApi';
 type Run = (action: () => Promise<unknown>) => Promise<boolean>;
 export function ClubReadingPanel({
   club,
@@ -24,16 +27,22 @@ export function ClubReadingPanel({
 }) {
   const palette=usePalette();
   const [showProgress,setShowProgress]=useState(false),[showBook,setShowBook]=useState(false);
+  const [bookMode,setBookMode]=useState<'search'|'manual'|'catalog'>('search');
+  const [choice,setChoice]=useState<BookSearchResult|null>(null);
+  const [draft,setDraft]=useState(emptyClubBookDraft);
   const [page, setPage] = useState(""),
-    [title, setTitle] = useState(""),
-    [author, setAuthor] = useState(""),
-    [total, setTotal] = useState(""),
     [progressError, setProgressError] = useState<string | null>(null),
     [bookError,setBookError] = useState<string | null>(null);
   const keyRef = useRef<{ body: string; key: string } | null>(null);
   const book = club.currentReading,
     rank = club.ranking ?? [];
   const own=rank.find(r=>r.userId===userId),currentPage=own?.currentPage??0,percent=book&&book.totalPages>0?Math.min(100,Math.max(0,100*currentPage/book.totalPages)):0;
+  function resetBookForm() {
+    setDraft(emptyClubBookDraft()); setChoice(null); setBookMode('search'); setBookError(null);
+  }
+  function selectCatalogBook(item: BookSearchResult) {
+    setDraft(clubDraftFromCatalog(item)); setChoice(item); setBookMode('catalog'); setBookError(null);
+  }
   async function progress() {
     const n = wholeNumber(page, 0, book?.totalPages ?? 0);
     if (!book || n === null) {
@@ -49,17 +58,10 @@ export function ClubReadingPanel({
       {setPage("");setShowProgress(false);}
   }
   async function addBook() {
-    const pages = wholeNumber(total, 1, 2147483647);
-    if (!title.trim() || pages === null) {
-      setBookError("Informe título e total de páginas válido.");
-      return;
-    }
+    let payload: ReturnType<typeof clubBookPayload>;
+    try { payload=clubBookPayload(draft); }
+    catch (error) { setBookError(error instanceof Error ? error.message : 'Confira os dados do livro.'); return; }
     setBookError(null);
-    const payload = {
-      title: title.trim(),
-      author: author.trim() || undefined,
-      totalPages: pages,
-    };
     const body = JSON.stringify(payload);
     if (keyRef.current?.body !== body)
       keyRef.current = { body, key: commandKey() };
@@ -72,9 +74,7 @@ export function ClubReadingPanel({
       )
     ) {
       keyRef.current = null;
-      setTitle("");
-      setAuthor("");
-      setTotal("");
+      resetBookForm();
       setShowBook(false);
     }
   }
@@ -123,22 +123,34 @@ export function ClubReadingPanel({
               O livro atual será movido para o histórico ao definir outro.
             </ClubText>
           )}
+          {bookMode==='search' ? <ClubBookSearch onSelect={selectCatalogBook} onManual={()=>{resetBookForm();setBookMode('manual');}}/> : <>
+          {choice && <View style={{flexDirection:'row',gap:12,alignItems:'center',padding:10,borderRadius:12,backgroundColor:palette.background}}>
+            <BookCover book={choice} style={{width:65,height:95,borderRadius:6}}/>
+            <View style={{flex:1,minWidth:0,gap:4}}><Text style={{color:palette.text,fontWeight:'700',fontSize:16}}>{choice.title}</Text><ClubText>{choice.author}</ClubText>
+              {!!(choice.publisher||choice.publishDate)&&<ClubText>{[choice.publisher,choice.publishDate].filter(Boolean).join(' · ')}</ClubText>}
+              {!choice.editionKey&&<ClubText>Dados da obra. Confira a quantidade de páginas da sua edição.</ClubText>}
+            </View>
+          </View>}
+          <ClubAction label={choice?'Trocar livro':'Buscar no catálogo'} icon="search-outline" variant="ghost" disabled={busy} onPress={resetBookForm}/>
           <ClubField
             label="Título"
-            value={title}
-            onChangeText={setTitle}
+            value={draft.title}
+            onChangeText={title=>setDraft(v=>({...v,title}))}
+            editable={!busy}
             maxLength={180}
           />
           <ClubField
             label="Autor"
-            value={author}
-            onChangeText={setAuthor}
+            value={draft.author}
+            onChangeText={author=>setDraft(v=>({...v,author}))}
+            editable={!busy}
             maxLength={150}
           />
           <ClubField
             label="Total de páginas"
-            value={total}
-            onChangeText={setTotal}
+            value={draft.total}
+            onChangeText={total=>setDraft(v=>({...v,total}))}
+            editable={!busy}
             keyboardType="number-pad"
           />
           <ClubError message={bookError}/>
@@ -146,7 +158,7 @@ export function ClubReadingPanel({
             variant="primary" icon="book-outline" label="Definir leitura"
             disabled={busy}
             onPress={() => void addBook()}
-          /></>}
+          /></> }</>}
         </ClubCard>
       )}
       <ClubCard title="Ranking da leitura atual">

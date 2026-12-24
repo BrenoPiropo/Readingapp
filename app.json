@@ -29,7 +29,14 @@
     },
     "plugins": [
       "expo-router",
-      ["expo-image-picker", {"photosPermission":"Permitir ao Lethe escolher fotos de perfil e capas de clubes.","cameraPermission":false,"microphonePermission":false}],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permitir ao Lethe escolher fotos de perfil e capas de clubes.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -48,7 +55,13 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#151D2A"
+    "backgroundColor": "#151D2A",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "3f68af35-cd20-4256-8c96-9fee769d43f0"
+      }
+    },
+    "owner": "piropo"
   }
 }
-

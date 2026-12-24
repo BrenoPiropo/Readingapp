@@ -45,7 +45,7 @@ function CoverImage({urls,title,style,suggestionId,identity,size}:{urls:string[]
  const next=()=>setIndex(current=>current===index?current+1:current);
  useEffect(()=>{
   if(!uri||loaded===uri)return;
-  const timer=setTimeout(()=>setIndex(current=>current===index?current+1:current),20000);
+  const timer=setTimeout(()=>setIndex(current=>current===index?current+1:current),4500);
   return()=>clearTimeout(timer);
  },[uri,index,loaded]);
  const waiting=!!uri&&loaded!==uri||resolving;
@@ -53,7 +53,7 @@ function CoverImage({urls,title,style,suggestionId,identity,size}:{urls:string[]
   {(!uri||loaded!==uri)&&<View style={styles.placeholder}>
    {waiting?<ActivityIndicator size="small" color={palette.muted}/>:<><Ionicons name="book-outline" size={22} color={palette.muted} accessible={false}/><Text numberOfLines={2} style={styles.title}>{title}</Text></>}
   </View>}
-  {uri&&<Image key={uri} source={{uri}} style={styles.image} cachePolicy="memory-disk" contentFit="contain" contentPosition="center" transition={0}
+  {uri&&<Image key={uri} source={{uri}} style={styles.image} cachePolicy={/^https:\/\/(books\.google\.com|books\.googleusercontent\.com)\//i.test(uri)?"none":"memory-disk"} contentFit="contain" contentPosition="center" transition={0}
    recyclingKey={uri} onError={next} onLoad={event=>{
     // A missing-cover placeholder is 1px. Unknown dimensions (0) are not proof of failure.
     if(event.source.width===1||event.source.height===1)next();else setLoaded(uri);

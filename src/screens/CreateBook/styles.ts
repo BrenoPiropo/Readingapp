@@ -165,6 +165,11 @@ const makeStyles=(palette:Palette)=>{const Colors=colorsFor(palette);return Styl
     letterSpacing: 0.5,
   },
 
+  catalogGrid:{ width:'100%', alignSelf:'stretch', flexDirection:'row', flexWrap:'wrap', alignItems:'stretch', justifyContent:'flex-start', marginTop:12 },
+  catalogCard:{ backgroundColor:Colors.cardBackground, borderColor:Colors.borderLight, borderWidth:1, borderRadius:16, padding:12, alignItems:'center', minHeight:48 },
+  catalogSingle:{marginBottom:0},
+  catalogInfo:{ alignSelf:'stretch', minWidth:0, marginTop:10, gap:3, flex:1 },
+
   // === COVER ===
   coverImage: {
     borderRadius: 10,
@@ -249,41 +254,6 @@ const makeStyles=(palette:Palette)=>{const Colors=colorsFor(palette);return Styl
   suggestedSection: {
     paddingHorizontal: 20,
   },
-  suggestedGrid: {
-    marginTop: 12,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  suggestedCard: {
-    width: '30%',
-    backgroundColor: Colors.cardBackground,
-    borderRadius: 14,
-    padding: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    marginBottom: 10,
-
-  },
-  suggestedTitle: {
-    fontSize: 15,
-    fontFamily: fonts.strong,
-    color: Colors.textPrimary,
-    textAlign: 'left',
-    alignSelf:'stretch',
-    marginTop: 8,
-    lineHeight: 19,
-    flexShrink:1,
-  },
-  suggestedAuthor: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'left',
-    alignSelf:'stretch',
-    marginTop: 2,
-  },
-
   // === EMPTY SEARCH ===
   emptySearch: {
     alignItems: 'center',

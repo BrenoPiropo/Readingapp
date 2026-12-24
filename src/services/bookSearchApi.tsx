@@ -24,8 +24,16 @@ export interface BookSearchResult {
   suggestion?: boolean;
   editionCount?: number;
   languages?: string[];
+  source?: "openLibrary" | "googleBooks" | "brasilApi"; sourceUrl?: string; concrete?: boolean;
 }
 
+ 
+// Initialized by the application root. Legacy direct calls remain available for
+// old clients/test harnesses only; a deployed gateway failure is not bypassed.
+type Gateway = <T>(route:string,params?:Record<string,unknown>,signal?:AbortSignal)=>Promise<T>;
+let gateway:Gateway|undefined;
+export function configureCatalogGateway(client:Gateway){gateway=client;}
+export function isConcreteCatalogBook(book:BookSearchResult){return !!(book.editionKey||book.concrete);}
 export function languagePriority(languages:unknown):number{
   const values=(Array.isArray(languages)?languages:[languages]).map(v=>typeof v==='string'?v:typeof v?.key==='string'?v.key:'').map(v=>v.toLowerCase().replace(/^\/languages\//,'').replace(/_/g,'-'));
   return values.some(v=>['pt-br','pob'].includes(v))?0:values.some(v=>['pt','por','pt-pt'].includes(v))?1:2;
@@ -124,6 +132,7 @@ const fields='key,title,author_name,cover_i,first_publish_year,edition_count,lan
 export async function searchBooks(query:string,limit=10,signal?:AbortSignal):Promise<BookSearchResult[]>{
   const q=query.trim();if(!q)return [];
   const count=Math.max(1,Math.min(30,limit));
+  if(gateway)return gateway<BookSearchResult[]>('/catalog/search',{q,limit:count},signal);
   return cached('search:'+q.toLowerCase()+':'+count,async()=>{
     const response=await openLibrary.get('/search.json',{signal,params:{q,limit:Math.min(60,count*2),fields,lang:'pt'}});
     return prioritizePortuguese(docsToBooks(response.data)).slice(0,count);
@@ -140,10 +149,11 @@ async function resolveSuggestion(book:BookSearchResult,signal?:AbortSignal):Prom
   let best:BookSearchResult|null=null;
   for(const title of names.slice(0,2)){
     const candidates=await cached('suggestion:'+book.id+':'+title,async()=>{
+      if(gateway)return (await gateway<BookSearchResult[]>('/catalog/search',{q:title+" "+seed[2],limit:15},signal)).filter(b=>b.source!=='googleBooks');
       const r=await openLibrary.get('/search.json',{signal,params:{title,author:seed[2],limit:15,fields}});
       return docsToBooks(r.data);
     },signal);
-    const match=candidates.filter(c=>expected.includes(titleBase(c.title))&&authorMatches(c.author,seed[2]))
+    const match=candidates.filter(c=>c.source!=='googleBooks'&&expected.includes(titleBase(c.title))&&authorMatches(c.author,seed[2]))
       .sort((a,b)=>(b.editionCount??0)-(a.editionCount??0))[0];
     if(match&&(!best||(match.editionCount??0)>(best.editionCount??0)))best=match;
     // Avoid needless requests when the matching work is already well indexed.
@@ -193,6 +203,7 @@ function coverFromRecord(record:any):string|null {
 }
 async function fetchIdentityCover(identity:CoverIdentity):Promise<string|null>{
   const edition=safeEdition(identity.editionKey),isbn=safeIsbn(identity.isbn),work=safeWork(identity.key);
+  if(gateway)return (await gateway<{coverUrl:string|null}>('/catalog/cover',{editionKey:edition??undefined,isbn:isbn??undefined,key:work??undefined})).coverUrl;
   // Never substitute another edition when a concrete identifier was selected.
   if(edition){
     const {data}=await openLibrary.get('/books/'+edition+'.json');
@@ -218,21 +229,23 @@ export function resolveCatalogCover(identity:CoverIdentity):Promise<string|null>
   const hit=identityCache.get(key);
   if(hit&&hit.expires>Date.now())return Promise.resolve(hit.value);
   const pending=identityPending.get(key);if(pending)return pending;
-  const task=identityQueue.then(async()=>{
-    if(Date.now()<identityBackoff)return null;
+  const resolve=async()=>{
+    if(!gateway&&Date.now()<identityBackoff)return null;
     try{
       const value=await fetchIdentityCover({editionKey:edition,isbn,key:work});
+      if(gateway&&value&&/https:\/\/(books\.google\.com|books\.googleusercontent\.com)\//i.test(value))return value;
       if(identityCache.size>=128)identityCache.delete(identityCache.keys().next().value!);
       identityCache.set(key,{value,expires:Date.now()+(value?3600000:300000)});
       return value;
     }catch(e){
       const status=(e as {response?:{status?:number}})?.response?.status;
       if(status===404){identityCache.set(key,{value:null,expires:Date.now()+300000});}
-      else identityBackoff=Date.now()+30000;
+      else if(!gateway)identityBackoff=Date.now()+30000;
       return null;
     }
-  });
-  identityPending.set(key,task);identityQueue=task.then(()=>new Promise<void>(resolve=>setTimeout(resolve,1000)));
+  };
+  const task=gateway?resolve():identityQueue.then(resolve);
+  identityPending.set(key,task);if(!gateway)identityQueue=task.then(()=>new Promise<void>(resolve=>setTimeout(resolve,1000)));
   void task.finally(()=>identityPending.delete(key));return task;
 }
 /** Explicit user action from the book form; no automatic title/author search. */
@@ -245,6 +258,7 @@ export async function lookupBookCover(book:{title:string;author:string;isbn?:str
   }
   const title=book.title.trim(),author=book.author.trim();
   if(!title||!author)throw new Error('Informe o título e o autor para buscar a capa.');
+  if(gateway){const matches=await gateway<BookSearchResult[]>('/catalog/search',{q:title+' '+author,limit:12});return matches.find(c=>c.source!=='googleBooks'&&normalize(c.title)===normalize(title)&&normalize(c.author).replace(/ /g,'')===normalize(author).replace(/ /g,'')&&c.coverUrl)?.coverUrl??null;}
   const response=await openLibrary.get('/search.json',{params:{title,author,limit:12,fields}});
   const exact=docsToBooks(response.data).filter(candidate=>normalize(candidate.title)===normalize(title)&&normalize(candidate.author).replace(/ /g,'')===normalize(author).replace(/ /g,'')&&candidate.coverUrl);
   return exact.sort((a,b)=>(b.editionCount??0)-(a.editionCount??0))[0]?.coverUrl??null;
@@ -256,6 +270,7 @@ export function getCoverWithFallback(coverUrl:string|null,_title:string):{uri:st
 export const searchByAuthor=(author:string,limit=10)=>searchBooks(author,limit);
 export async function getBookByISBN(isbn:string,signal?:AbortSignal):Promise<BookSearchResult|null>{
   const valid=safeIsbn(isbn);if(!valid)return null;
+  if(gateway)return gateway<BookSearchResult|null>('/catalog/isbn/'+valid,undefined,signal);
   const works=await searchBooks('isbn:'+valid,5,signal);
   for(const work of works){
     const edition=(await searchBookEditions(work,signal)).find(e=>e.isbn===valid);
@@ -264,15 +279,19 @@ export async function getBookByISBN(isbn:string,signal?:AbortSignal):Promise<Boo
   return null;
 }
 export async function getPopularBySubject(subject:string,limit=10):Promise<BookSearchResult[]>{
+  if(gateway)return gateway<BookSearchResult[]>('/catalog/search',{q:'subject:'+subject,limit});
   const r=await openLibrary.get('/subjects/'+encodeURIComponent(subject.toLowerCase())+'.json',{params:{limit}});
   if(!Array.isArray(r.data?.works))throw new Error('Resposta inválida do catálogo');
   return docsToBooks({docs:r.data.works.map((w:any)=>({...w,author_name:w.authors?.map((a:any)=>a.name),cover_i:w.cover_id}))});
 }
 export default openLibrary;
 export async function searchBookEditions(work:BookSearchResult,signal?:AbortSignal):Promise<BookSearchResult[]>{
+  if(isConcreteCatalogBook(work))return [work];
   const resolved=work.suggestion?await resolveSuggestion(work,signal):work;
+  if(resolved&&isConcreteCatalogBook(resolved))return [resolved];
   const key=safeWork(resolved?.key);
   if(!resolved||!key)return [];
+  if(gateway)return gateway<BookSearchResult[]>('/catalog/editions',{key,author:resolved.author},signal);
   return cached('editions:'+key,async()=>{
     const response=await openLibrary.get(key+'/editions.json',{params:{limit:50},signal});
     if(!Array.isArray(response.data?.entries))throw new Error('Resposta inválida de edições.');

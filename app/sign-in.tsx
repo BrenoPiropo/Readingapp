@@ -16,7 +16,7 @@ export default function SignIn() {
   const styles=useStyles();
 
   const { signIn } = useSession();
-  const [mode,setMode]=useState<'login'|'reset'|'verify'>('login');
+  const [mode,setMode]=useState<'login'|'reset'>('login');
   const [code,setCode]=useState(''),[notice,setNotice]=useState('');
   const [showPassword,setShowPassword]=useState(false);
   const [register, setRegister] = useState(false);
@@ -47,22 +47,22 @@ export default function SignIn() {
   async function accountAction(confirm:boolean){
     if(submitting.current)return;
     setError('');setNotice('');
-    if(confirm&&(!/^[a-f0-9]{64}$/.test(code.trim())||(mode==='reset'&&!validNewPassword(password)))){setError('Confira o código e a nova senha.');return;}
+    if(confirm&&(!/^[a-f0-9]{64}$/.test(code.trim())||!validNewPassword(password))){setError('Confira o código e a nova senha.');return;}
     if(!confirm&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){setError('Informe o e-mail.');return;}
     submitting.current=true;setBusy(true);
     try{
-      if(confirm){await publicApi.post(mode==='reset'?'/auth/reset-password':'/auth/verify-email',{token:code.trim(),...(mode==='reset'?{password}:{})});setNotice(mode==='reset'?'Senha redefinida. Entre com a nova senha.':'E-mail verificado.');setCode('');setPassword('');setMode('login');}
-      else{await publicApi.post(mode==='reset'?'/auth/forgot-password':'/auth/request-verification',{email:email.trim()});setNotice('Se a conta for elegível, você receberá um código por e-mail.');}
+      if(confirm){await publicApi.post('/auth/reset-password',{token:code.trim(),password});setNotice('Senha redefinida. Entre com a nova senha.');setCode('');setPassword('');setMode('login');}
+      else{await publicApi.post('/auth/forgot-password',{email:email.trim()});setNotice('Se a conta for elegível, você receberá um código por e-mail.');}
     }catch(e){setError(authError(e));}finally{setBusy(false);submitting.current=false;}
   }
-  const changeMode=(next:'login'|'reset'|'verify')=>{setMode(next);setError('');setNotice('');setPassword('');setShowPassword(false);setCode('');};
+  const changeMode=(next:'login'|'reset')=>{setMode(next);setError('');setNotice('');setPassword('');setShowPassword(false);setCode('');};
   const show=()=>setShowPassword(v=>!v);
   const toggle=<Pressable accessibilityRole="button" accessibilityLabel={showPassword?"Ocultar senha":"Mostrar senha"} accessibilityState={{disabled:busy}} disabled={busy} onPress={show} style={styles.passwordToggle}><Text style={styles.link}>{showPassword?'Ocultar':'Mostrar'}</Text></Pressable>;
   const emailField=<Field label="E-mail" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" value={email} onChangeText={setEmail} editable={!busy} placeholder="nome@exemplo.com"/>;
   return <SafeAreaView style={styles.container}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       <LetheBrand/>
-      <MotionView fadeOnly><Text accessibilityRole="header" style={styles.title}>{mode==='reset'?'Recuperar senha':mode==='verify'?'Verificar e-mail':register?'Crie sua conta':'Entre na sua conta'}</Text><Text style={styles.subtitle}>{mode==='login'?register?'Comece a montar sua estante.':'Acompanhe suas leituras e anotações.':mode==='reset'?'Receba um código para definir uma nova senha.':'Confirme o e-mail da sua conta.'}</Text></MotionView>
+      <MotionView fadeOnly><Text accessibilityRole="header" style={styles.title}>{mode==='reset'?'Recuperar senha':register?'Crie sua conta':'Entre na sua conta'}</Text><Text style={styles.subtitle}>{mode==='login'?register?'Comece a montar sua estante.':'Acompanhe suas leituras e anotações.':'Receba um código para definir uma nova senha.'}</Text></MotionView>
       {!!notice&&<Text accessibilityLiveRegion="polite" style={styles.success}>{notice}</Text>}
       <View style={styles.form}>
       {mode!=='login'?<>
@@ -71,7 +71,7 @@ export default function SignIn() {
         <Field label="Código recebido" autoCapitalize="none" autoCorrect={false} value={code} onChangeText={setCode} editable={!busy} maxLength={64}/>
         {mode==='reset'&&<><Field label="Nova senha" secureTextEntry={!showPassword} autoCapitalize="none" autoComplete="new-password" value={password} onChangeText={setPassword} editable={!busy} trailing={toggle}/><Notice text="Use pelo menos 8 caracteres, maiúscula, minúscula e número ou símbolo. Máximo de 72 bytes."/></>}
         {!!error&&<Notice error text={error}/>}
-        <Button label={mode==='reset'?'Redefinir senha':'Confirmar verificação'} busy={busy} onPress={()=>void accountAction(true)}/>
+        <Button label="Redefinir senha" busy={busy} onPress={()=>void accountAction(true)}/>
         <Button label="Voltar ao login" variant="ghost" disabled={busy} onPress={()=>changeMode('login')}/>
       </>:<>
         {register&&<Field label="Nome" autoComplete="name" value={name} onChangeText={setName} editable={!busy}/>}
@@ -83,9 +83,9 @@ export default function SignIn() {
         <Button label={register?'Já tenho conta':'Criar uma conta'} variant="secondary" disabled={busy} onPress={()=>{setRegister(!register);setPassword('');setError('');setShowPassword(false);}}/>
       </>}
       </View>
-      {mode==='login'&&!register&&<View style={{gap:4}}><Button label="Esqueci minha senha" variant="ghost" disabled={busy} onPress={()=>changeMode('reset')}/><Button label="Verificar meu e-mail" variant="ghost" disabled={busy} onPress={()=>changeMode('verify')}/></View>}
+      {mode==='login'&&!register&&<View style={{gap:4}}><Button label="Esqueci minha senha" variant="ghost" disabled={busy} onPress={()=>changeMode('reset')}/></View>}
     </ScrollView>
   </KeyboardAvoidingView></SafeAreaView>;
 }
-const makeStyles=(palette:Palette)=>StyleSheet.create({container:{flex:1,backgroundColor:palette.background},content:{flexGrow:1,paddingHorizontal:24,paddingTop:32,paddingBottom:28,gap:24,maxWidth:520,width:'100%',alignSelf:'center'},title:{fontSize:24,fontFamily:fonts.heading,color:palette.text,marginBottom:8},subtitle:{fontSize:16,fontFamily:fonts.body,color:palette.secondary,lineHeight:24},form:{gap:16},passwordToggle:{minHeight:48,minWidth:76,paddingHorizontal:8,justifyContent:'center',alignItems:'center'},link:{fontSize:13,fontWeight:'600',color:palette.accent},success:{color:palette.success,fontSize:15,lineHeight:23,backgroundColor:palette.accentSoft,borderRadius:12,padding:12}});
+const makeStyles=(palette:Palette)=>StyleSheet.create({container:{flex:1,backgroundColor:palette.background},content:{flexGrow:1,paddingHorizontal:24,paddingTop:24,paddingBottom:28,gap:20,maxWidth:520,width:'100%',alignSelf:'center'},title:{fontSize:24,fontFamily:fonts.heading,color:palette.text,marginBottom:6,textAlign:'center'},subtitle:{fontSize:16,fontFamily:fonts.body,color:palette.secondary,lineHeight:24,textAlign:'center'},form:{gap:16},passwordToggle:{minHeight:48,minWidth:76,paddingHorizontal:8,justifyContent:'center',alignItems:'center'},link:{fontSize:13,fontWeight:'600',color:palette.accent},success:{color:palette.success,fontSize:15,lineHeight:23,backgroundColor:palette.accentSoft,borderRadius:12,padding:12}});
 function useStyles(){return useThemedStyles(makeStyles);}
